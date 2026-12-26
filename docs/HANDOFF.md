@@ -63,3 +63,11 @@ node tools/preview.mjs
   - 無頭 Chromium E2E 腳本（測完已刪）：**7 / 7 PASS**（桌面 `1280×800` 與手機 `390×844` 無溢位／無裁切／全可見控件 Hit-Test 通過且主按鈕與 6 卡落在首屏；全 6 模式互動、光敏感確認閘門、標記座標、4.5s Undo 復原、`localStorage` 重整保留、`zh-TW` / `de` / `ar` RTL 不破版、`file://` 直開 `offline.html` 互動正常、0 `console.error` / `pageerror` / HTTP 4xx）
 - **待實機驗證**：iPhone Safari 實機加入主畫面與 CSS 滿版安全區、120Hz ProMotion 實測 Hz、Android Chrome 安裝與全螢幕切換、真實低光漏光觀察與 1/10s 快門拍跳幀格。
 - **轉正（移除 `Beta`）前待辦**：補齊其餘 16 語系完整長文說明（`helpIntro`／`helpGestures`／`helpSafety`／`helpPrivacy` 與模式副標），並通過 5 角色黑盒假人驗貨（Persona QA）。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-26T12:20:46.937Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/dead-pixel（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/dead-pixel/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs dead-pixel --sync --queue` 投遞至 `webApps` 待合批收錄。
