@@ -1,0 +1,3103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; base-uri 'none'; form-action 'none'">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f4f3ef">
+  <meta name="description" content="Dead Pixel Test — fullscreen pure colors, grayscale banding, backlight bleed, burn-in check, ghosting motion and live refresh rate (Hz) tester. 100% offline, zero ads.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Dead Pixel Test">
+  <meta property="og:description" content="Check dead pixels, grayscale gradients, backlight bleed, burn-in, ghosting and live refresh rate (Hz) in fullscreen. Free, private and 100% offline.">
+  <title>Dead Pixel Test</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #f4f3ef;
+  --surface: #fffef9;
+  --surface-alt: #eceae3;
+  --ink: #1f2622;
+  --muted: #555f59;
+  --accent: #225447;
+  --accent-hover: #1a4338;
+  --accent-ink: #ffffff;
+  --pass: #256f4f;
+  --issue: #a63d3d;
+  --line: #d8d7ce;
+  --radius: 12px;
+  --tap-min: 44px;
+  --top-gap: 40px;
+  font: 100%/1.5 system-ui, -apple-system, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(32px, 5svh, 58px); }
+}
+@media (max-height: 500px) {
+  :root { --top-gap: 18px; }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  padding:
+    calc(env(safe-area-inset-top, 0px) + var(--top-gap))
+    max(16px, env(safe-area-inset-right, 0px))
+    max(20px, env(safe-area-inset-bottom, 0px))
+    max(16px, env(safe-area-inset-left, 0px));
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+.svg-dot { fill: currentColor; stroke: none; }
+.svg-fill { fill: currentColor; stroke: none; }
+
+button, select, input, #offline {
+  font: inherit;
+  color: inherit;
+  touch-action: manipulation;
+}
+
+button, #offline {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: var(--surface-alt);
+  padding: 8px 14px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: background-color .14s ease, filter .12s ease, transform .08s ease;
+}
+button:hover, #offline:hover { filter: brightness(.97); }
+button:active, #offline:active { filter: brightness(.92); transform: scale(.99); }
+:focus-visible { outline: 3px solid #1f6454; outline-offset: 2px; }
+
+.error-banner {
+  width: min(100%, 48rem);
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: #f9e8e8;
+  border: 1px solid #dca8a8;
+  color: #6b1d1d;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+main#hub {
+  width: min(100%, 48rem);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Header */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.title-block {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
+  row-gap: 2px;
+}
+#appTitle {
+  font-size: clamp(1.18rem, 3.6vw, 1.45rem);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+.version-meta {
+  font-size: 0.85rem;
+  color: var(--muted);
+  white-space: nowrap;
+  user-select: text;
+}
+.version-meta small { font-size: inherit; }
+.author-note { color: var(--muted); opacity: 0.88; }
+.icon-btn {
+  width: var(--tap-min);
+  height: var(--tap-min);
+  padding: 0;
+  background: var(--surface);
+  border-color: var(--line);
+}
+
+/* Specs Strip */
+.specs-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.spec-item {
+  min-width: 0;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-inline-end: 1px solid var(--line);
+}
+.spec-item:last-child { border-inline-end: 0; }
+.spec-label {
+  font-size: 0.78rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.spec-value {
+  font-size: clamp(1.02rem, 3vw, 1.28rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.spec-sub {
+  font-size: 0.76rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Primary CTA */
+.cta-row { display: flex; }
+.primary-cta {
+  width: 100%;
+  min-height: 50px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+  font-size: 1rem;
+  border-color: var(--accent);
+}
+.primary-cta:hover { background: var(--accent-hover); filter: none; }
+
+/* 6 Mode Cards */
+.mode-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.mode-card {
+  width: 100%;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  text-align: start;
+  gap: 8px;
+}
+.mode-card:hover { border-color: #b4b3a6; background: #fffefb; filter: none; }
+.swatch {
+  width: 100%;
+  height: 52px;
+  border-radius: 8px;
+  border: 1px solid #00000018;
+  overflow: hidden;
+  position: relative;
+}
+.swatch-colors {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+}
+.swatch-colors span:nth-child(1) { background: #141414; }
+.swatch-colors span:nth-child(2) { background: #f8f8f8; }
+.swatch-colors span:nth-child(3) { background: #d63d3d; }
+.swatch-colors span:nth-child(4) { background: #2faa5c; }
+.swatch-colors span:nth-child(5) { background: #2e6bd9; }
+.swatch-gray {
+  background: linear-gradient(90deg, #000000 0%, #555555 33%, #aaaaaa 66%, #ffffff 100%);
+}
+.swatch-bleed {
+  background:
+    radial-gradient(circle at 0% 0%, #6b726e 0%, transparent 48%),
+    radial-gradient(circle at 100% 100%, #4b524e 0%, transparent 50%),
+    #0e100f;
+}
+.swatch-burnin {
+  background:
+    conic-gradient(#343836 25%, #5f6562 0 50%, #343836 0 75%, #5f6562 0) 0 0 / 16px 16px;
+}
+.swatch-ghost {
+  background: #23272a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.swatch-ghost .g-trail {
+  width: 24px;
+  height: 18px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, transparent, #8ec9bb66);
+  margin-inline-end: -4px;
+}
+.swatch-ghost .g-block {
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  background: #b9e8dc;
+}
+.swatch-hz {
+  background: #1a211e;
+  color: #82d4b5;
+  display: flex;
+  align-items: center;
+}
+.swatch-hz svg { width: 100%; height: 100%; stroke-width: 2; }
+
+.mode-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+.mode-title {
+  font-weight: 650;
+  font-size: 0.96rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.mode-desc {
+  font-size: 0.8rem;
+  color: var(--muted);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: transparent;
+  border: 1.5px solid #c5c4b8;
+  flex-shrink: 0;
+}
+.status-dot.pass { background: var(--pass); border-color: var(--pass); }
+.status-dot.issue { background: var(--issue); border-color: var(--issue); }
+
+/* Inspection Report Accordion */
+.report-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.report-panel summary {
+  padding: 12px 14px;
+  min-height: var(--tap-min);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.report-panel summary::-webkit-details-marker { display: none; }
+.report-panel summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-inline-end: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg);
+  transition: transform .15s ease;
+  margin-inline-start: 4px;
+  flex-shrink: 0;
+}
+.report-panel[open] summary::after { transform: rotate(-135deg); }
+.report-summary-meta {
+  margin-inline-start: auto;
+  font-size: 0.85rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.report-body {
+  padding: 0 14px 14px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.checklist, .pins-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.checklist li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid #eceae3;
+  flex-wrap: wrap;
+}
+.checklist li:last-child { border-bottom: 0; }
+.check-name { font-weight: 500; font-size: 0.92rem; }
+.check-btns { display: flex; gap: 6px; }
+.pill-toggle {
+  min-height: 36px;
+  min-width: 58px;
+  padding: 4px 10px;
+  font-size: 0.84rem;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+}
+.pill-toggle.active-pass { background: var(--pass); color: #fff; border-color: var(--pass); }
+.pill-toggle.active-issue { background: var(--issue); color: #fff; border-color: var(--issue); }
+
+.pins-section { display: flex; flex-direction: column; gap: 6px; }
+.pins-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.pins-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px dashed var(--line);
+  font-size: 0.85rem;
+}
+.pins-list li:last-child { border-bottom: 0; }
+.pin-meta { min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.pin-empty { color: var(--muted); font-size: 0.85rem; }
+.pin-del {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 4px 8px;
+  font-size: 0.82rem;
+  background: transparent;
+  border: 1px solid var(--line);
+}
+
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.btn-secondary {
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  font-weight: 500;
+  font-size: 0.9rem;
+}
+.btn-danger-ghost {
+  background: transparent;
+  border: 1px solid #d5b4b4;
+  color: #822b2b;
+  font-weight: 500;
+  font-size: 0.9rem;
+  margin-inline-start: auto;
+}
+.report-note {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+/* Fullscreen Diagnostic Stage */
+.stage {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  z-index: 9000;
+  background: #000;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-y;
+}
+.stage-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.stage-grid-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  stroke: #80808099;
+  stroke-width: 0.18;
+  vector-effect: non-scaling-stroke;
+}
+.stage-pins {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.stage-pin-marker {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1.5px #000, inset 0 0 0 1px #d63d3d;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+.stage-banner {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 14px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(92vw, 28rem);
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: #141816cc;
+  color: #f6f6f2;
+  font-size: 0.86rem;
+  text-align: center;
+  pointer-events: none;
+  backdrop-filter: blur(8px);
+}
+.wash-gate {
+  position: fixed;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(92vw, 26rem);
+  background: #1c221ff2;
+  color: #f4f3ef;
+  border: 1px solid #ffffff2b;
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  z-index: 9020;
+}
+.wash-gate h3 { margin: 0; font-size: 1.08rem; }
+.wash-gate p { margin: 0; font-size: 0.9rem; line-height: 1.5; color: #d8ddd9; }
+.wash-gate-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.wash-gate .btn-secondary {
+  background: #2f3833;
+  border-color: #ffffff2e;
+  color: #f4f3ef;
+  flex: 1;
+}
+.wash-gate .primary-cta { flex: 1; }
+
+.stage-hud {
+  position: fixed;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(calc(100vw - 20px), 34rem);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 9010;
+}
+.hud-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #161b18cc;
+  color: #f4f3ef;
+  border: 1px solid #ffffff24;
+  border-radius: 14px;
+  padding: 6px;
+  backdrop-filter: blur(10px);
+}
+.hud-secondary {
+  justify-content: center;
+  flex-wrap: wrap;
+  padding: 5px;
+}
+.hud-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 10px;
+  background: #ffffff14;
+  color: #f4f3ef;
+  border: 0;
+}
+.hud-btn:hover { background: #ffffff26; filter: none; }
+.hud-chip {
+  min-height: 36px;
+  min-width: 44px;
+  padding: 4px 10px;
+  border-radius: 9px;
+  background: #ffffff14;
+  color: #f4f3ef;
+  border: 0;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+.hud-chip.is-pass { background: #266f4f; }
+.hud-chip.is-issue { background: #a23b3b; }
+.hud-chip:hover { background: #ffffff26; filter: none; }
+.hud-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 0 4px;
+}
+.hud-meta strong {
+  font-size: 0.9rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.hud-meta span {
+  font-size: 0.76rem;
+  color: #cfd6d2;
+  font-variant-numeric: tabular-nums;
+}
+.stage-unhide {
+  position: fixed;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  min-height: 40px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #161b1866;
+  color: #f4f3efdd;
+  border: 1px solid #ffffff26;
+  font-size: 0.8rem;
+  z-index: 9015;
+  backdrop-filter: blur(6px);
+}
+
+/* Help Dialog */
+dialog {
+  color: var(--ink);
+  width: min(94vw, 31rem);
+  max-height: 88dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 20px;
+}
+dialog::backdrop { background: #1d242059; }
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.dialog-head h2 { margin: 0; font-size: 1.2rem; }
+.dialog-top-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.lang-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+#language {
+  min-width: max(7.4rem, 128px);
+  min-height: var(--tap-min);
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+dialog h3 { margin: 14px 0 4px; font-size: 0.98rem; }
+dialog p { margin: 0 0 10px; font-size: 0.92rem; line-height: 1.55; }
+#offline {
+  display: flex;
+  width: 100%;
+  margin-top: 12px;
+  margin-bottom: 6px;
+  text-decoration: none;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+#update {
+  width: 100%;
+  margin-top: 10px;
+  margin-bottom: 6px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 500;
+}
+#update[hidden] { display: none; }
+#update:disabled { opacity: .6; }
+#updateStatus:not(:empty) { display: block; margin-block: 6px; font-size: 0.9rem; }
+
+/* History Version Accordion */
+#versions {
+  margin-block: 14px;
+  border-block: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+#versions summary {
+  display: list-item;
+  margin: 0;
+  padding-block: 12px;
+  min-height: var(--tap-min);
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--accent);
+}
+#versions[open] { padding-bottom: 10px; }
+#versions p { margin: 6px 0 12px; font-size: 0.9rem; }
+.current-version { font-weight: 600; font-size: 0.92rem; }
+#pastVersions { list-style: none; padding: 0; margin: 0; }
+#pastVersions li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#pastVersions time { display: block; font-weight: 400; font-size: 0.84rem; color: var(--muted); }
+#pastVersions a, #allVersions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  text-decoration: none;
+  padding: 8px 12px;
+  border-radius: 10px;
+  min-width: 48px;
+  min-height: 44px;
+  font-size: 0.9rem;
+}
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100%; }
+#pastVersions a { flex: 1 0 auto; }
+#allVersions { width: 100%; margin-top: 6px; }
+
+footer {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 12px;
+  font-size: 0.88rem;
+}
+.footer-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.footer-links a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.78rem; }
+
+/* Top Layer Toast (R098 + R099 Undo) */
+#toast {
+  position: fixed;
+  inset: auto auto calc(env(safe-area-inset-bottom, 0px) + 18px) 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: #1f2622;
+  color: #fffef9;
+  font-size: 0.92rem;
+  max-width: min(92vw, 26rem);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 8px 24px #0004;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .16s ease;
+}
+#toast:popover-open, #toast.show { opacity: 1; }
+#toast.interactive { pointer-events: auto; }
+#toastUndo {
+  min-width: 52px;
+  min-height: 32px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid #ffffff55;
+  background: #2f7561;
+  color: #fff;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+/* Mobile Responsive */
+@media (max-width: 640px) {
+  .mode-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .swatch { height: 42px; }
+  .spec-item { padding: 10px 10px; }
+  .spec-value { font-size: 0.98rem; }
+  .mode-card { padding: 9px; gap: 6px; }
+  .btn-danger-ghost { margin-inline-start: 0; }
+}
+
+@media (max-height: 500px) {
+  .swatch { height: 34px; }
+  main#hub { gap: 10px; }
+  .hud-row { padding: 4px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <div id="errorBanner" class="error-banner" role="alert" hidden>
+    <span data-text="errorOccurred">Something went wrong. Reload or clear saved notes to recover.</span>
+    <button id="errorReload" type="button" data-text="reloadApp">Reload</button>
+  </div>
+
+  <main id="hub">
+    <header class="topbar">
+      <div class="title-block">
+        <strong id="appTitle" data-text="appName">Dead Pixel Test</strong>
+        <span class="version-meta" dir="ltr"><small id="version"></small> <span class="author-note">by TaiOne</span></span>
+      </div>
+      <button id="help" type="button" class="icon-btn" aria-label="Help" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"/>
+          <path d="M9.5 9.2a2.6 2.6 0 1 1 3.7 2.4c-.7.3-1.2.9-1.2 1.7v.5"/>
+          <circle cx="12" cy="17.2" r="0.9" class="svg-dot"/>
+        </svg>
+      </button>
+    </header>
+
+    <section class="specs-strip" aria-label="Display specifications" data-aria="specsLabel">
+      <div class="spec-item">
+        <span class="spec-label" data-text="specRefresh">Refresh rate</span>
+        <strong class="spec-value" id="specHz" dir="ltr">-- Hz</strong>
+        <span class="spec-sub" id="specFrameMs" dir="ltr">-- ms</span>
+      </div>
+      <div class="spec-item">
+        <span class="spec-label" data-text="specResolution">Viewport</span>
+        <strong class="spec-value" id="specRes" dir="ltr">-- × --</strong>
+        <span class="spec-sub" id="specPhys" dir="ltr">--</span>
+      </div>
+      <div class="spec-item">
+        <span class="spec-label" data-text="specColor">Color gamut</span>
+        <strong class="spec-value" id="specGamut" dir="ltr">sRGB</strong>
+        <span class="spec-sub" id="specDepth" dir="ltr">24-bit</span>
+      </div>
+    </section>
+
+    <div class="cta-row">
+      <button id="startAll" type="button" class="primary-cta">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>
+          <polygon points="10,8.5 16,12 10,15.5" class="svg-fill"/>
+        </svg>
+        <span data-text="startFullscreen">Start fullscreen test</span>
+      </button>
+    </div>
+
+    <section class="mode-grid" aria-label="Diagnostic tests" data-aria="testsLabel">
+      <button id="mode-deadpixel" type="button" class="mode-card" data-mode="deadpixel">
+        <div class="swatch swatch-colors" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <div class="mode-head">
+          <span class="mode-title" data-text="modeDeadPixel">Dead pixels</span>
+          <span class="status-dot" id="dot-deadpixel" aria-hidden="true"></span>
+        </div>
+        <span class="mode-desc" data-text="descDeadPixel">Pure solid colors &amp; grid</span>
+      </button>
+
+      <button id="mode-grayscale" type="button" class="mode-card" data-mode="grayscale">
+        <div class="swatch swatch-gray" aria-hidden="true"></div>
+        <div class="mode-head">
+          <span class="mode-title" data-text="modeGrayscale">Grayscale</span>
+          <span class="status-dot" id="dot-grayscale" aria-hidden="true"></span>
+        </div>
+        <span class="mode-desc" data-text="descGrayscale">Smooth ramps &amp; steps</span>
+      </button>
+
+      <button id="mode-bleed" type="button" class="mode-card" data-mode="bleed">
+        <div class="swatch swatch-bleed" aria-hidden="true"></div>
+        <div class="mode-head">
+          <span class="mode-title" data-text="modeBleed">Backlight bleed</span>
+          <span class="status-dot" id="dot-bleed" aria-hidden="true"></span>
+        </div>
+        <span class="mode-desc" data-text="descBleed">Dark uniformity &amp; glow</span>
+      </button>
+
+      <button id="mode-burnin" type="button" class="mode-card" data-mode="burnin">
+        <div class="swatch swatch-burnin" aria-hidden="true"></div>
+        <div class="mode-head">
+          <span class="mode-title" data-text="modeBurnin">Burn-in check</span>
+          <span class="status-dot" id="dot-burnin" aria-hidden="true"></span>
+        </div>
+        <span class="mode-desc" data-text="descBurnin">Retention &amp; gentle wash</span>
+      </button>
+
+      <button id="mode-ghosting" type="button" class="mode-card" data-mode="ghosting">
+        <div class="swatch swatch-ghost" aria-hidden="true">
+          <i class="g-trail"></i><i class="g-block"></i>
+        </div>
+        <div class="mode-head">
+          <span class="mode-title" data-text="modeGhosting">Ghosting</span>
+          <span class="status-dot" id="dot-ghosting" aria-hidden="true"></span>
+        </div>
+        <span class="mode-desc" data-text="descGhosting">Motion trail &amp; frame skip</span>
+      </button>
+
+      <button id="mode-refresh" type="button" class="mode-card" data-mode="refresh">
+        <div class="swatch swatch-hz" aria-hidden="true">
+          <svg viewBox="0 0 120 32" preserveAspectRatio="none">
+            <polyline points="0,20 15,20 22,8 30,22 45,19 60,20 72,11 82,21 96,19 120,20"/>
+          </svg>
+        </div>
+        <div class="mode-head">
+          <span class="mode-title" data-text="modeRefresh">Refresh &amp; clarity</span>
+          <span class="status-dot" id="dot-refresh" aria-hidden="true"></span>
+        </div>
+        <span class="mode-desc" data-text="descRefresh">Live Hz graph &amp; sharpness</span>
+      </button>
+    </section>
+
+    <details id="reportPanel" class="report-panel">
+      <summary>
+        <span data-text="reportTitle">Inspection checklist &amp; backup</span>
+        <span class="report-summary-meta" id="reportSummary">0 / 6</span>
+      </summary>
+      <div class="report-body">
+        <ul id="checklistItems" class="checklist"></ul>
+        <div class="pins-section">
+          <div class="pins-header">
+            <span data-text="pinnedSpots">Marked spots</span>
+            <span id="pinsCount" dir="ltr">0</span>
+          </div>
+          <ul id="pinsList" class="pins-list"></ul>
+        </div>
+        <div class="report-actions">
+          <button id="exportJson" type="button" class="btn-secondary" data-text="exportJson">Export JSON</button>
+          <button id="importJson" type="button" class="btn-secondary" data-text="importJson">Import JSON</button>
+          <input id="importFile" type="file" accept="application/json,.json" hidden>
+          <button id="clearReport" type="button" class="btn-danger-ghost" data-text="clear">Clear</button>
+        </div>
+        <p class="report-note" data-text="localOnlyNote">Saved locally on this device only. Export JSON to keep a backup when buying or checking screens.</p>
+      </div>
+    </details>
+  </main>
+
+  <div id="stage" class="stage" hidden>
+    <div id="stageColorLayer" class="stage-layer"></div>
+    <canvas id="stageCanvas" class="stage-layer" aria-hidden="true"></canvas>
+    <svg id="stageGridOverlay" class="stage-grid-overlay" viewBox="0 0 100 100" preserveAspectRatio="none" hidden aria-hidden="true">
+      <line x1="50" y1="0" x2="50" y2="100"/>
+      <line x1="0" y1="50" x2="100" y2="50"/>
+      <line x1="33.33" y1="0" x2="33.33" y2="100"/>
+      <line x1="66.67" y1="0" x2="66.67" y2="100"/>
+      <line x1="0" y1="33.33" x2="100" y2="33.33"/>
+      <line x1="0" y1="66.67" x2="100" y2="66.67"/>
+    </svg>
+    <div id="stagePinsLayer" class="stage-pins" aria-hidden="true"></div>
+
+    <div id="stageBanner" class="stage-banner" role="status" aria-live="polite" hidden></div>
+
+    <div id="stageWashGate" class="wash-gate" hidden role="alertdialog" aria-labelledby="washGateTitle">
+      <h3 id="washGateTitle" data-text="washWarningTitle">Photosensitive caution</h3>
+      <p data-text="washWarningBody">This gentle pixel exercise slowly scrolls low-contrast color bars across the screen to inspect or relax mild image retention. Do not run if you are sensitive to moving patterns.</p>
+      <div class="wash-gate-actions">
+        <button id="washStartBtn" type="button" class="primary-cta" data-text="washStart">Start gentle wash</button>
+        <button id="washSkipBtn" type="button" class="btn-secondary" data-text="washNext">Next pattern</button>
+      </div>
+    </div>
+
+    <div id="stageHud" class="stage-hud" dir="ltr">
+      <div class="hud-row hud-secondary">
+        <button id="stageOpt" type="button" class="hud-chip" hidden></button>
+        <button id="stageMark" type="button" class="hud-chip">
+          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+            <path d="M12 21s-6-5.6-6-10a6 6 0 1 1 12 0c0 4.4-6 10-6 10z"/>
+            <circle cx="12" cy="11" r="2"/>
+          </svg>
+          <span data-text="markSpot">Mark spot</span>
+        </button>
+        <button id="stageStatus" type="button" class="hud-chip" data-text="statusUntested">Untested</button>
+        <button id="stageFs" type="button" class="hud-chip" data-text="fullscreen">Fullscreen</button>
+      </div>
+      <div class="hud-row hud-primary">
+        <button id="stageExit" type="button" class="hud-btn" aria-label="Exit">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18"/>
+          </svg>
+        </button>
+        <button id="stagePrev" type="button" class="hud-btn" aria-label="Previous">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path d="M15 6l-6 6 6 6"/>
+          </svg>
+        </button>
+        <div class="hud-meta">
+          <strong id="stageStepName">Pure Black</strong>
+          <span id="stageStepIndex">1 / 9</span>
+        </div>
+        <button id="stageNext" type="button" class="hud-btn" aria-label="Next">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path d="M9 6l6 6-6 6"/>
+          </svg>
+        </button>
+        <button id="stageHide" type="button" class="hud-btn" aria-label="Hide controls">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/>
+            <circle cx="12" cy="12" r="2.8"/>
+            <path d="M4 4l16 16"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <button id="stageUnhide" type="button" class="stage-unhide" hidden aria-label="Show controls" data-text="showControls">Show controls</button>
+  </div>
+
+  <dialog id="helpDialog" aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" aria-label="Close" class="icon-btn">×</button>
+    </form>
+
+    <div class="dialog-top-actions">
+      <label class="lang-field">
+        <span data-text="language">Language</span>
+        <select id="language" aria-label="Language"></select>
+      </label>
+      <button id="shareTool" type="button" class="btn-secondary">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+          <circle cx="18" cy="5" r="2.5"/>
+          <circle cx="6" cy="12" r="2.5"/>
+          <circle cx="18" cy="19" r="2.5"/>
+          <path d="M8.3 10.7l7.4-4.4M8.3 13.3l7.4 4.4"/>
+        </svg>
+        <span data-text="shareTool">Share</span>
+      </button>
+    </div>
+
+    <p data-text="helpIntro"></p>
+    <p data-text="helpGestures"></p>
+    <p data-text="helpSafety"></p>
+    <p data-text="helpPrivacy"></p>
+
+    <p data-text="fixedVersion"></p>
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="otherApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="otherApps">Explore more apps by TaiOne ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=dead-pixel&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="toastUndo" type="button" hidden data-text="undo">Undo</button>
+  </div>
+<script>
+const RELEASE = 'v001';
+</script>
+<script>
+'use strict';
+
+// Shared shell translations preserved from webapp-kit + Dead Pixel Test strings.
+// Full bilingual polish in English and Traditional Chinese; concise natural labels for all 18 locales.
+const extraMessages = {
+  "en": {
+    "appName": "Dead Pixel Test",
+    "otherApps": "Explore more apps by TaiOne ↗",
+    "errorOccurred": "Something went wrong. Reload the page to recover.",
+    "reloadApp": "Reload",
+    "specsLabel": "Display specifications",
+    "specRefresh": "Refresh rate",
+    "specResolution": "Viewport",
+    "specColor": "Color gamut",
+    "startFullscreen": "Start fullscreen test",
+    "testsLabel": "Diagnostic tests",
+    "modeDeadPixel": "Dead pixels",
+    "descDeadPixel": "Pure solid colors & grid",
+    "modeGrayscale": "Grayscale",
+    "descGrayscale": "Smooth ramps & steps",
+    "modeBleed": "Backlight bleed",
+    "descBleed": "Dark uniformity & glow",
+    "modeBurnin": "Burn-in check",
+    "descBurnin": "Retention & gentle wash",
+    "modeGhosting": "Ghosting",
+    "descGhosting": "Motion trail & frame skip",
+    "modeRefresh": "Refresh & clarity",
+    "descRefresh": "Live Hz graph & sharpness",
+    "reportTitle": "Inspection checklist & backup",
+    "pinnedSpots": "Marked spots",
+    "exportJson": "Export JSON",
+    "importJson": "Import JSON",
+    "localOnlyNote": "Saved locally on this device only. Export JSON to keep a backup when checking displays.",
+    "washWarningTitle": "Photosensitive caution",
+    "washWarningBody": "This gentle pixel exercise slowly scrolls low-contrast color bars to inspect or ease mild image retention. Skip if sensitive to moving patterns.",
+    "washStart": "Start gentle wash",
+    "washNext": "Next pattern",
+    "markSpot": "Mark spot",
+    "statusUntested": "Untested",
+    "statusPass": "Pass",
+    "statusIssue": "Issue",
+    "btnPass": "Pass",
+    "btnIssue": "Issue",
+    "fullscreen": "Fullscreen",
+    "exitFullscreen": "Exit full",
+    "showControls": "Show controls",
+    "hideControls": "Hide controls",
+    "exit": "Exit",
+    "prev": "Previous",
+    "next": "Next",
+    "shareTool": "Share",
+    "undo": "Undo",
+    "helpIntro": "Inspect a new monitor, laptop or used phone right in your browser: **dead or stuck pixels**, **grayscale banding**, **backlight bleed**, **OLED burn-in**, **motion ghosting** and **live refresh rate (Hz)**.",
+    "helpGestures": "Controls: tap or click the test surface (or press **→ / Space**) for next, **←** for previous, **H** to hide controls, **M** to mark a spot, **F** for fullscreen, **Esc** to exit.",
+    "helpSafety": "Tip: raise screen brightness to **100%** in a dim room for dead-pixel and bleed checks. The optional burn-in wash requires manual confirmation and avoids harsh strobing.",
+    "helpPrivacy": "Privacy: zero uploads, zero ads and zero external dependencies. Your checklist and marked spots stay strictly in local storage; use **Export JSON** to save a backup.",
+    "gridOn": "Grid: On",
+    "gridOff": "Grid: Off",
+    "speedLabel": "Speed",
+    "stepsLabel": "Levels",
+    "washPause": "Pause wash",
+    "washRunning": "Resume wash",
+    "stepBlack": "Pure Black",
+    "stepWhite": "Pure White",
+    "stepRed": "Pure Red",
+    "stepGreen": "Pure Green",
+    "stepBlue": "Pure Blue",
+    "stepCyan": "Pure Cyan",
+    "stepMagenta": "Pure Magenta",
+    "stepYellow": "Pure Yellow",
+    "stepGray50": "50% Gray",
+    "stepGrayRamp": "Grayscale Ramp (H)",
+    "stepGrayRampV": "Grayscale Ramp (V)",
+    "stepGraySteps": "Stepped Grayscale",
+    "stepNearBlack": "Near-Black Levels (1–16)",
+    "stepNearWhite": "Near-White Levels (240–255)",
+    "stepRgbRamp": "RGB Color Ramps",
+    "stepBleedBlack": "Pitch Black (Bleed)",
+    "stepBleedDark": "Dark Gray 8% (Glow)",
+    "stepBleedMid": "Mid Gray 25% (Mura)",
+    "stepBleedWhite": "Full White (Tint)",
+    "stepBurnGrid": "High-Contrast Grid",
+    "stepBurnDark": "Uniform Dark 10% (Burn-in)",
+    "stepBurnRed": "Uniform Red (Wear)",
+    "stepBurnBlue": "Uniform Blue (Wear)",
+    "stepBurnWash": "Gentle Pixel Wash",
+    "stepGhostTracks": "Motion Ghosting Tracks",
+    "stepGhostSkip": "Frame-Skipping Grid",
+    "stepRefreshGraph": "Live Hz & Frame Time",
+    "stepSharpGrid": "1px Subpixel Checkerboard",
+    "stepSharpText": "Fine Text & Alignment",
+    "hintTapNext": "Tap: next · H: hide controls · Esc: exit",
+    "pinAdded": "Spot marked",
+    "pinDeleted": "Spot removed",
+    "noPins": "No spots marked yet. Tap Mark spot during a test.",
+    "deletePin": "Remove",
+    "reportExported": "Backup JSON exported",
+    "reportImported": "Backup JSON imported",
+    "importFailed": "Invalid backup file",
+    "reportCleared": "Inspection report cleared",
+    "undone": "Report restored",
+    "shareCopied": "Tool link copied",
+    "shareFailed": "Could not copy link",
+    "sharpSampleTitle": "Sharpness & Chroma Check (1:1)",
+    "sharpSampleBody": "Verify crisp edges on thin stems, curves and fine text. Color fringing may indicate 4:2:0 chroma subsampling or non-native scaling.",
+    "frameSkipNote": "Photo tip: capture with a 1/5s–1/10s shutter to spot skipped boxes.",
+    "hzLiveLabel": "Measured",
+    "hzDropped": "Spikes"
+  },
+  "zh-TW": {
+    "appName": "螢幕壞點檢測器",
+    "otherApps": "查看 TaiOne 的其他應用程式 ↗",
+    "errorOccurred": "發生未預期錯誤，請重新載入頁面復原。",
+    "reloadApp": "重新載入",
+    "specsLabel": "螢幕即時規格",
+    "specRefresh": "更新率",
+    "specResolution": "可視解析度",
+    "specColor": "色域偵測",
+    "startFullscreen": "開始全螢幕檢測",
+    "testsLabel": "檢測模式",
+    "modeDeadPixel": "純色壞點",
+    "descDeadPixel": "純色循環與輔助線",
+    "modeGrayscale": "灰階漸層",
+    "descGrayscale": "連續漸層與色階斷層",
+    "modeBleed": "漏光與均勻度",
+    "descBleed": "暗室漏光與髒屏檢查",
+    "modeBurnin": "烙印與殘影",
+    "descBurnin": "均勻灰階與柔和緩解",
+    "modeGhosting": "鬼影與反應速度",
+    "descGhosting": "動態殘影與跳幀格",
+    "modeRefresh": "刷新率與清晰度",
+    "descRefresh": "即時 Hz 波形與銳利度",
+    "reportTitle": "檢測紀錄與 JSON 備份",
+    "pinnedSpots": "已標記問題位置",
+    "exportJson": "匯出 JSON 備份",
+    "importJson": "匯入 JSON",
+    "localOnlyNote": "資料僅儲存在這台裝置的瀏覽器本機；驗機前後可匯出 JSON 備份留存。",
+    "washWarningTitle": "光敏感提醒",
+    "washWarningBody": "此柔和殘影緩解模式會以低對比色條慢速捲動，避免高頻閃爍。若對移動畫面敏感，請跳過此項。",
+    "washStart": "開始柔和緩解",
+    "washNext": "切換下一張",
+    "markSpot": "標記位置",
+    "statusUntested": "未測",
+    "statusPass": "正常",
+    "statusIssue": "有異",
+    "btnPass": "正常",
+    "btnIssue": "有異",
+    "fullscreen": "全螢幕",
+    "exitFullscreen": "離開全螢幕",
+    "showControls": "顯示控制列",
+    "hideControls": "隱藏控制列",
+    "exit": "離開",
+    "prev": "上一張",
+    "next": "下一張",
+    "shareTool": "分享",
+    "undo": "復原",
+    "helpIntro": "用瀏覽器即時檢測新螢幕、筆電或二手手機：**壞點／亮點**、**灰階斷層**、**暗室漏光**、**OLED 烙印**、**反應速度鬼影**與**即時刷新率（Hz）**。",
+    "helpGestures": "操作方式：輕點測試區（或按 **→／空白鍵**）切換下一張，**←** 回上一張，**H** 隱藏控制列，**M** 標記問題座標，**F** 切換全螢幕，**Esc** 離開。",
+    "helpSafety": "檢測建議：測壞點與漏光時，建議將**亮度調至最高**並於昏暗環境觀察。柔和殘影緩解需手動確認後才會啟動，不會自動強閃。",
+    "helpPrivacy": "隱私保證：零廣告、零帳號、零上傳，完全離線可用。勾選結果與標記座標僅留存本機，可隨時一鍵**匯出 JSON 備份**。",
+    "gridOn": "輔助線：開",
+    "gridOff": "輔助線：關",
+    "speedLabel": "速度",
+    "stepsLabel": "階數",
+    "washPause": "暫停緩解",
+    "washRunning": "繼續緩解",
+    "stepBlack": "純黑",
+    "stepWhite": "純白",
+    "stepRed": "純紅",
+    "stepGreen": "純綠",
+    "stepBlue": "純藍",
+    "stepCyan": "青色",
+    "stepMagenta": "洋紅",
+    "stepYellow": "純黃",
+    "stepGray50": "50% 中灰",
+    "stepGrayRamp": "水平灰階漸層",
+    "stepGrayRampV": "垂直灰階漸層",
+    "stepGraySteps": "階梯式灰階",
+    "stepNearBlack": "暗部細節 (1–16)",
+    "stepNearWhite": "亮部細節 (240–255)",
+    "stepRgbRamp": "RGB 三原色漸層",
+    "stepBleedBlack": "極黑漏光檢測",
+    "stepBleedDark": "8% 深灰 (IPS Glow)",
+    "stepBleedMid": "25% 灰 (Mura 均勻度)",
+    "stepBleedWhite": "純白邊緣偏色",
+    "stepBurnGrid": "高對比殘影棋盤",
+    "stepBurnDark": "10% 均勻深灰 (烙印)",
+    "stepBurnRed": "純紅衰減檢查",
+    "stepBurnBlue": "純藍衰減檢查",
+    "stepBurnWash": "柔和殘影緩解",
+    "stepGhostTracks": "動態鬼影軌道",
+    "stepGhostSkip": "跳幀檢測方格",
+    "stepRefreshGraph": "即時 Hz 與幀時間",
+    "stepSharpGrid": "1px 子像素棋盤",
+    "stepSharpText": "細字銳利與對齊",
+    "hintTapNext": "輕點：下一張 · H：隱藏列 · Esc：離開",
+    "pinAdded": "已標記問題位置",
+    "pinDeleted": "已移除標記",
+    "noPins": "尚未標記問題位置。檢測時可按「標記位置」記錄座標。",
+    "deletePin": "移除",
+    "reportExported": "已匯出 JSON 備份",
+    "reportImported": "已匯入 JSON 備份",
+    "importFailed": "備份檔格式無效",
+    "reportCleared": "已清除檢測紀錄",
+    "undone": "已復原檢測紀錄",
+    "shareCopied": "已複製工具連結",
+    "shareFailed": "無法複製連結",
+    "sharpSampleTitle": "銳利度與色度抽樣檢查 (1:1)",
+    "sharpSampleBody": "觀察細筆劃、曲線與小字是否銳利無彩邊。若出現明顯彩邊，可能為 4:2:0 色度抽樣或非原生縮放。",
+    "frameSkipNote": "拍攝提示：以手機 1/5–1/10 秒快門拍攝，若方格跳空代表有掉幀。",
+    "hzLiveLabel": "實測",
+    "hzDropped": "異常幀"
+  }
+};
+
+const baseCompact = {
+  "zh-CN": ["屏幕坏点检测器","查看 TaiOne 的其他应用 ↗","开始全屏检测","纯色坏点","灰阶渐变","漏光与均匀度","烙印与残影","鬼影与响应","刷新率与清晰度","检测记录与备份","导出 JSON","导入 JSON","标记位置","未测","正常","有异","全屏","退出全屏","显示控件","隐藏控件","退出","上一张","下一张","分享","撤销"],
+  "ja": ["ドット抜けチェッカー","TaiOne の他のアプリ ↗","全画面テスト開始","ドット抜け","階調グラデーション","光漏れ・均一性","焼き付き確認","残像・応答速度","Hz・鮮明度","検査メモとバックアップ","JSON 書き出し","JSON 読み込み","位置を記録","未検査","正常","異常","全画面","全画面終了","操作を表示","操作を隠す","終了","前へ","次へ","共有","元に戻す"],
+  "ko": ["불량화소 테스트","TaiOne의 다른 앱 보기 ↗","전체 화면 테스트 시작","불량화소","그레이스케일","빛샘 및 균일도","번인 확인","잔상 및 응답속도","주사율 및 선명도","점검 기록 및 백업","JSON 내보내기","JSON 가져오기","위치 표시","미검사","정상","이상","전체 화면","전체 종료","컨트롤 표시","컨트롤 숨기기","나가기","이전","다음","공유","실행 취소"],
+  "es": ["Test de Píxeles Muertos","Más apps de TaiOne ↗","Iniciar pantalla completa","Píxeles muertos","Escala de grises","Fugas de luz","Quemado OLED","Ghosting","Hz y nitidez","Registro y copia JSON","Exportar JSON","Importar JSON","Marcar punto","Sin probar","Bien","Fallo","Pantalla completa","Salir","Mostrar controles","Ocultar controles","Salir","Anterior","Siguiente","Compartir","Deshacer"],
+  "pt": ["Teste de Pixel Morto","Mais apps de TaiOne ↗","Iniciar tela cheia","Pixel morto","Escala de cinza","Vazamento de luz","Burn-in","Ghosting","Hz e nitidez","Checklist e backup JSON","Exportar JSON","Importar JSON","Marcar ponto","Não testado","OK","Falha","Tela cheia","Sair","Mostrar controles","Ocultar controles","Sair","Anterior","Próximo","Compartilhar","Desfazer"],
+  "fr": ["Test Pixels Morts","Autres apps TaiOne ↗","Démarrer en plein écran","Pixels morts","Niveaux de gris","Fuites de lumière","Marquage écran","Rémanence","Hz et netteté","Checklist et sauvegarde JSON","Exporter JSON","Importer JSON","Marquer","Non testé","OK","Défaut","Plein écran","Quitter","Afficher","Masquer","Quitter","Précédent","Suivant","Partager","Annuler"],
+  "de": ["Pixelfehlertest","Weitere Apps von TaiOne ↗","Vollbildtest starten","Pixelfehler","Graustufen","Backlight-Bleed","Einbrennen","Ghosting","Hz & Schärfe","Prüfprotokoll & JSON","JSON exportieren","JSON importieren","Stelle markieren","Offen","OK","Fehler","Vollbild","Beenden","Menü zeigen","Menü ausblenden","Beenden","Zurück","Weiter","Teilen","Rückgängig"],
+  "it": ["Test Pixel Bruciati","Altre app di TaiOne ↗","Avvia a schermo intero","Pixel bruciati","Scala di grigi","Backlight bleed","Burn-in","Ghosting","Hz e nitidezza","Report e backup JSON","Esporta JSON","Importa JSON","Segna punto","Non testato","OK","Difetto","Schermo intero","Esci","Mostra controlli","Nascondi","Esci","Precedente","Successivo","Condividi","Annulla"],
+  "ru": ["Тест битых пикселей","Другие приложения TaiOne ↗","Начать на весь экран","Битые пиксели","Оттенки серого","Засветы","Выгорание","Шлейфы","Гц и чёткость","Чек-лист и JSON","Экспорт JSON","Импорт JSON","Отметить","Не проверено","Норма","Дефект","Полный экран","Выход","Показать панель","Скрыть панель","Выход","Назад","Далее","Поделиться","Отменить"],
+  "tr": ["Ölü Piksel Testi","TaiOne’ın diğer uygulamaları ↗","Tam ekran testi başlat","Ölü piksel","Gri tonlama","Işık sızması","Ekran yanığı","Ghosting","Hz ve netlik","Kayıt ve JSON yedek","JSON dışa aktar","JSON içe aktar","İşaretle","Test edilmedi","Tamam","Sorun","Tam ekran","Çık","Kontrolleri göster","Gizle","Çık","Önceki","Sonraki","Paylaş","Geri al"],
+  "ar": ["فحص البكسلات الميتة","تطبيقات TaiOne الأخرى ↗","بدء الفحص بملء الشاشة","البكسلات الميتة","التدرج الرمادي","تسرب الإضاءة","احتراق الشاشة","الظلال والحركة","Hz والوضوح","قائمة الفحص وJSON","تصدير JSON","استيراد JSON","تحديد موضع","غير مفحوص","سليم","مشكلة","ملء الشاشة","إنهاء","إظهار الأدوات","إخفاء الأدوات","خروج","السابق","التالي","مشاركة","تراجع"],
+  "hi": ["डेड पिक्सेल टेस्ट","TaiOne के अन्य ऐप ↗","फ़ुलस्क्रीन टेस्ट शुरू करें","डेड पिक्सेल","ग्रेस्केल","बैकलाइट ब्लीड","बर्न-इन जाँच","घोस्टिंग","Hz और स्पष्टता","जाँच सूची और JSON","JSON निर्यात","JSON आयात","बिंदु चिह्नित करें","अजाँचा","ठीक","समस्या","फ़ुलस्क्रीन","बाहर","कंट्रोल दिखाएँ","छिपाएँ","बाहर","पिछला","अगला","साझा करें","पूर्ववत"],
+  "bn": ["ডেড পিক্সেল টেস্ট","TaiOne-এর আরও অ্যাপ ↗","ফুলস্ক্রিন টেস্ট শুরু","ডেড পিক্সেল","গ্রেস্কেল","ব্যাকলাইট ব্লিড","বার্ন-ইন","ঘোস্টিং","Hz ও স্পষ্টতা","তালিকা ও JSON ব্যাকআপ","JSON এক্সপোর্ট","JSON ইমপোর্ট","স্থান চিহ্নিত","অপরীক্ষিত","ভালো","সমস্যা","ফুলস্ক্রিন","বন্ধ","নিয়ন্ত্রণ দেখান","লুকান","বন্ধ","আগেরটি","পরেরটি","শেয়ার","পূর্বাবস্থা"],
+  "id": ["Tes Dead Pixel","Aplikasi TaiOne lainnya ↗","Mulai tes layar penuh","Dead pixel","Gradasi abu","Backlight bleed","Burn-in","Ghosting","Hz & ketajaman","Daftar cek & JSON","Ekspor JSON","Impor JSON","Tandai titik","Belum","Baik","Masalah","Layar penuh","Keluar","Tampilkan kontrol","Sembunyikan","Keluar","Sebelumnya","Berikutnya","Bagikan","Urungkan"],
+  "vi": ["Kiểm tra điểm chết","Ứng dụng khác của TaiOne ↗","Bắt đầu toàn màn hình","Điểm chết","Thang xám","Hở sáng","Lưu ảnh (Burn-in)","Bóng mờ","Hz & độ nét","Danh sách & JSON","Xuất JSON","Nhập JSON","Đánh dấu","Chưa đo","Tốt","Lỗi","Toàn màn hình","Thoát","Hiện điều khiển","Ẩn","Thoát","Trước","Tiếp","Chia sẻ","Hoàn tác"],
+  "th": ["ทดสอบเดดพิกเซล","แอปอื่นของ TaiOne ↗","เริ่มทดสอบเต็มจอ","เดดพิกเซล","ไล่ระดับสีเทา","แสงรั่ว","จอเบิร์นอิน","เงาซ้อน (Ghosting)","Hz และความคมชัด","รายการตรวจและ JSON","ส่งออก JSON","นำเข้า JSON","ปักหมุดจุด","ยังไม่ตรวจ","ปกติ","มีปัญหา","เต็มจอ","ออก","แสดงปุ่ม","ซ่อนปุ่ม","ออก","ก่อนหน้า","ถัดไป","แชร์","เลิกทำ"]
+};
+
+const messages = {
+  "en": {
+    "name": "English",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help",
+    "close": "Close",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "feedback": "Report issue / suggestion / wish",
+    "clear": "Clear",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online."
+  },
+  "zh-TW": {
+    "name": "繁體中文",
+    "pastTitle": "歷史版本",
+    "pastCurrent": "目前版本",
+    "pastHint": "開啟舊版會另開分頁，版本固定、設定分開保存，不影響目前版本。也可下載單檔 HTML。",
+    "openPast": "開啟",
+    "savePast": "下載",
+    "pastAll": "顯示全部版本",
+    "pastLoading": "載入中…",
+    "pastEmpty": "目前沒有可用的舊版。",
+    "pastUnavailable": "無法載入。請確認網路連線後重新展開歷史版本。",
+    "language": "語言",
+    "auto": "自動偵測",
+    "help": "使用說明",
+    "close": "關閉",
+    "installApple": "在 Safari 點「分享」→「加入主畫面」→「加入」。",
+    "installAndroid": "在 Chrome 點「⋮」，選擇「安裝」或「加到主畫面」，再依畫面提示操作。",
+    "download": "下載離線版 HTML",
+    "browserUpdates": "連網開啟或重新載入時，瀏覽器會自動檢查並套用新版。",
+    "updates": "主畫面版只在你按「檢查更新並安裝」時更新，下次開啟時生效。",
+    "downloadHelp": "另存目前版本為離線 HTML。下載不會更新主畫面版。要用新版，請更新後再下載。",
+    "fixedVersion": "離線 HTML 即使連網也不會自動更新。想用新版時，請重新下載。",
+    "author": "TaiOne，諧音「臺灣」。希望你喜歡這些小工具，也因此多喜歡臺灣一點。",
+    "feedback": "回報問題／建議／敲碗",
+    "clear": "清除",
+    "checkUpdate": "檢查更新並安裝",
+    "checking": "檢查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下載，下次開啟時生效。",
+    "updateFailed": "更新失敗，請確認連線後再試。"
+  },
+  "zh-CN": {
+    "name": "简体中文",
+    "pastTitle": "历史版本",
+    "pastCurrent": "当前版本",
+    "pastHint": "旧版会在新标签页中打开，版本固定，设置单独保存，不影响当前版本。也可下载单个 HTML 文件。",
+    "openPast": "打开",
+    "savePast": "下载",
+    "pastAll": "显示全部版本",
+    "pastLoading": "正在加载…",
+    "pastEmpty": "暂无可用的旧版。",
+    "pastUnavailable": "加载失败。请联网后重新展开历史版本。",
+    "language": "语言",
+    "auto": "自动检测",
+    "help": "使用说明",
+    "close": "关闭",
+    "installApple": "在 Safari 中点“分享”→“添加到主屏幕”→“添加”。",
+    "installAndroid": "在 Chrome 中点按“⋮”，选择“安装”或“添加到主屏幕”，再按提示操作。",
+    "download": "下载离线版 HTML",
+    "browserUpdates": "浏览器每次打开时自动检查并更新。",
+    "updates": "主屏幕版仅在你点击“检查更新并安装”时更新，下次打开时生效。",
+    "downloadHelp": "将当前版本另存为离线 HTML。下载不会更新已安装的应用。更新后请重新下载。",
+    "fixedVersion": "离线 HTML 即使联网也不会自动更新。想用新版时，请重新下载。",
+    "author": "TaiOne，谐音“台湾”。希望你喜欢这些小工具，也因此多喜欢台湾一点。",
+    "feedback": "反馈问题／建议／许愿",
+    "clear": "清除",
+    "checkUpdate": "检查更新并安装",
+    "checking": "检查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下载，下次打开时生效。",
+    "updateFailed": "更新失败，请检查网络后重试。"
+  },
+  "ja": {
+    "name": "日本語",
+    "pastTitle": "バージョン履歴",
+    "pastCurrent": "現在のバージョン",
+    "pastHint": "旧版は別のタブで開きます。自動更新はなく、設定は別に保存されます。現在の版には影響しません。HTML ファイルもダウンロードできます。",
+    "openPast": "開く",
+    "savePast": "ダウンロード",
+    "pastAll": "すべてのバージョンを表示",
+    "pastLoading": "読み込み中…",
+    "pastEmpty": "利用できる旧版はありません。",
+    "pastUnavailable": "接続を確認して履歴を開き直してください。",
+    "language": "言語",
+    "auto": "自動",
+    "help": "使い方",
+    "close": "閉じる",
+    "installApple": "Safari で「共有」→「ホーム画面に追加」→「追加」。",
+    "installAndroid": "Chrome で「⋮」をタップし、「インストール」または「ホーム画面に追加」を選んで画面の指示に従います。",
+    "download": "オフライン版 HTML を保存",
+    "browserUpdates": "ブラウザでは開くたびに更新を確認します。",
+    "updates": "インストール版は「更新を確認してインストール」を押したときだけ更新され、次回起動時に反映されます。",
+    "downloadHelp": "現在の版をオフライン用 HTML として保存します。インストール版は更新されません。更新後に再度ダウンロードしてください。",
+    "fixedVersion": "HTML ファイルはオンラインでも自動更新されません。新版を使うには再度ダウンロードしてください。",
+    "author": "TaiOne は「台湾」と響きが似ています。この小さなツールを気に入って、台湾のことも少し好きになってくれたらうれしいです。",
+    "feedback": "不具合報告・ご提案・リクエスト",
+    "clear": "クリア",
+    "checkUpdate": "更新を確認してインストール",
+    "checking": "確認中…",
+    "latest": "最新のバージョンです。",
+    "updated": "次回起動時に新しいバージョンが適用されます。",
+    "updateFailed": "更新できませんでした。接続を確認して再試行してください。"
+  },
+  "ko": {
+    "name": "한국어",
+    "pastTitle": "버전 기록",
+    "pastCurrent": "현재 버전",
+    "pastHint": "이전 버전은 새 탭에서 열리며 자동으로 업데이트되지 않습니다. 설정은 별도로 저장되며 현재 버전에는 영향을 주지 않습니다. HTML 파일도 받을 수 있습니다.",
+    "openPast": "열기",
+    "savePast": "다운로드",
+    "pastAll": "모든 버전 표시",
+    "pastLoading": "불러오는 중…",
+    "pastEmpty": "사용 가능한 이전 버전이 없습니다.",
+    "pastUnavailable": "인터넷 연결을 확인하고 버전 기록을 다시 여세요.",
+    "language": "언어",
+    "auto": "자동",
+    "help": "도움말",
+    "close": "닫기",
+    "installApple": "Safari에서 공유 → 홈 화면에 추가 → 추가를 탭하세요.",
+    "installAndroid": "Chrome에서 ⋮ 메뉴를 열고 설치 또는 홈 화면에 추가를 선택한 다음 화면 안내를 따르세요.",
+    "download": "오프라인 HTML 다운로드",
+    "browserUpdates": "브라우저에서는 열 때마다 업데이트를 확인합니다.",
+    "updates": "설치된 앱은 ‘업데이트 확인 및 설치’를 누를 때만 업데이트됩니다. 다음 실행부터 적용됩니다.",
+    "downloadHelp": "현재 버전을 오프라인 HTML로 저장합니다. 설치된 앱은 업데이트되지 않습니다. 업데이트 후 다시 다운로드하세요.",
+    "fixedVersion": "HTML 파일은 인터넷에 연결해도 자동으로 업데이트되지 않습니다. 새 버전은 다시 다운로드하세요.",
+    "author": "TaiOne은 대만의 영어 이름인 Taiwan과 발음이 비슷해요. 이 작은 도구들이 마음에 드셨다면 대만도 조금 더 좋아해 주시면 좋겠어요.",
+    "feedback": "문제 신고 / 제안 / 새 앱 요청",
+    "clear": "초기화",
+    "checkUpdate": "업데이트 확인 및 설치",
+    "checking": "확인 중…",
+    "latest": "최신 버전입니다.",
+    "updated": "새 버전은 다음에 열 때 적용됩니다.",
+    "updateFailed": "업데이트에 실패했습니다. 연결을 확인하고 다시 시도하세요."
+  },
+  "es": {
+    "name": "Español",
+    "pastTitle": "Historial de versiones",
+    "pastCurrent": "Versión actual",
+    "pastHint": "Abre una versión fija en otra pestaña con ajustes independientes o descarga el archivo HTML. La versión actual no cambia.",
+    "openPast": "Abrir",
+    "savePast": "Descargar",
+    "pastAll": "Ver todas las versiones",
+    "pastLoading": "Cargando…",
+    "pastEmpty": "No hay versiones anteriores disponibles.",
+    "pastUnavailable": "Comprueba la conexión y vuelve a abrir el historial.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ayuda",
+    "close": "Cerrar",
+    "installApple": "En Safari, toca Compartir → Añadir a pantalla de inicio → Añadir.",
+    "installAndroid": "En Chrome, abre el menú ⋮, elige Instalar o Añadir a la pantalla de inicio y sigue las instrucciones.",
+    "download": "Descargar HTML sin conexión",
+    "browserUpdates": "El navegador busca actualizaciones al abrir la página.",
+    "updates": "Para actualizar la aplicación instalada, pulsa «Buscar e instalar actualizaciones». El cambio se aplicará al volver a abrirla.",
+    "downloadHelp": "Guarda la versión actual como HTML sin conexión. La descarga no actualiza la aplicación instalada. Vuelve a descargar el archivo tras actualizar.",
+    "fixedVersion": "El archivo HTML no se actualiza automáticamente, ni siquiera con conexión. Vuelve a descargarlo para obtener una versión nueva.",
+    "author": "TaiOne suena a Taiwán. Si te gustan estas pequeñas herramientas, espero que también le tomes un poco más de cariño a Taiwán.",
+    "feedback": "Reportar problema / sugerencia / idea",
+    "clear": "Borrar",
+    "checkUpdate": "Buscar e instalar actualizaciones",
+    "checking": "Buscando…",
+    "latest": "Ya tienes la última versión.",
+    "updated": "La actualización se aplicará la próxima vez que abras la aplicación.",
+    "updateFailed": "No se pudo actualizar. Comprueba la conexión y vuelve a intentarlo."
+  },
+  "pt": {
+    "name": "Português",
+    "pastTitle": "Histórico de versões",
+    "pastCurrent": "Versão atual",
+    "pastHint": "Abra uma versão fixa em outra aba com configurações separadas ou baixe o arquivo HTML. A versão atual não muda.",
+    "openPast": "Abrir",
+    "savePast": "Baixar",
+    "pastAll": "Ver todas as versões",
+    "pastLoading": "Carregando…",
+    "pastEmpty": "Não há versões anteriores disponíveis.",
+    "pastUnavailable": "Confira a conexão e abra o histórico novamente.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ajuda",
+    "close": "Fechar",
+    "installApple": "No Safari, toque em Compartilhar → Adicionar à Tela de Início → Adicionar.",
+    "installAndroid": "No Chrome, abra o menu ⋮, escolha Instalar ou Adicionar à tela inicial e siga as instruções.",
+    "download": "Baixar HTML para uso offline",
+    "browserUpdates": "O navegador procura atualizações ao abrir a página.",
+    "updates": "Para atualizar o aplicativo instalado, toque em “Verificar e instalar atualizações”. A nova versão será usada na próxima abertura.",
+    "downloadHelp": "Salva a versão atual como HTML offline. O download não atualiza o aplicativo instalado. Baixe o arquivo novamente após atualizar.",
+    "fixedVersion": "O arquivo HTML não se atualiza sozinho, mesmo com internet. Baixe-o novamente para obter uma versão mais recente.",
+    "author": "TaiOne soa como Taiwan. Se você gostar destas pequenas ferramentas, espero que goste um pouquinho mais de Taiwan também.",
+    "feedback": "Relatar problema / sugestão / ideia",
+    "clear": "Limpar",
+    "checkUpdate": "Verificar e instalar atualizações",
+    "checking": "Verificando…",
+    "latest": "Você já tem a versão mais recente.",
+    "updated": "A nova versão será aplicada na próxima vez que abrir o app.",
+    "updateFailed": "Falha ao atualizar. Confira a conexão e tente novamente."
+  },
+  "fr": {
+    "name": "Français",
+    "pastTitle": "Historique des versions",
+    "pastCurrent": "Version actuelle",
+    "pastHint": "Ouvrez une version fixe dans un nouvel onglet avec ses propres réglages ou téléchargez le fichier HTML. La version actuelle reste inchangée.",
+    "openPast": "Ouvrir",
+    "savePast": "Télécharger",
+    "pastAll": "Voir toutes les versions",
+    "pastLoading": "Chargement…",
+    "pastEmpty": "Aucune version antérieure disponible.",
+    "pastUnavailable": "Vérifiez votre connexion et rouvrez l’historique.",
+    "language": "Langue",
+    "auto": "Automatique",
+    "help": "Aide",
+    "close": "Fermer",
+    "installApple": "Dans Safari, touchez Partager → Sur l’écran d’accueil → Ajouter.",
+    "installAndroid": "Dans Chrome, ouvrez le menu ⋮, choisissez Installer ou Ajouter à l’écran d’accueil, puis suivez les instructions.",
+    "download": "Télécharger le fichier HTML hors ligne",
+    "browserUpdates": "Le navigateur recherche les mises à jour à chaque ouverture.",
+    "updates": "Pour mettre à jour l’application installée, choisissez « Rechercher et installer les mises à jour ». La mise à jour prendra effet à la prochaine ouverture.",
+    "downloadHelp": "Enregistre la version actuelle en HTML hors ligne sans mettre à jour l’application installée. Téléchargez à nouveau le fichier après la mise à jour.",
+    "fixedVersion": "Le fichier HTML ne se met jamais à jour automatiquement, même en ligne. Téléchargez-le à nouveau pour obtenir une version plus récente.",
+    "author": "TaiOne se prononce presque comme Taïwan. Si ces petits outils vous plaisent, j’espère qu’ils vous feront aimer Taïwan un peu plus.",
+    "feedback": "Signaler un bug / suggestion / idée",
+    "clear": "Effacer",
+    "checkUpdate": "Rechercher et installer les mises à jour",
+    "checking": "Vérification…",
+    "latest": "La version est à jour.",
+    "updated": "La mise à jour s’appliquera à la prochaine ouverture.",
+    "updateFailed": "Échec de la mise à jour. Vérifiez la connexion et réessayez."
+  },
+  "de": {
+    "name": "Deutsch",
+    "pastTitle": "Versionsverlauf",
+    "pastCurrent": "Aktuelle Version",
+    "pastHint": "Öffne eine feste Version mit eigenen Einstellungen in einem neuen Tab oder lade die HTML-Datei herunter. Die aktuelle Version bleibt unverändert.",
+    "openPast": "Öffnen",
+    "savePast": "Herunterladen",
+    "pastAll": "Alle Versionen anzeigen",
+    "pastLoading": "Wird geladen…",
+    "pastEmpty": "Keine älteren Versionen verfügbar.",
+    "pastUnavailable": "Prüfe die Internetverbindung und öffne den Versionsverlauf erneut.",
+    "language": "Sprache",
+    "auto": "Automatisch",
+    "help": "Hilfe",
+    "close": "Schließen",
+    "installApple": "In Safari auf Teilen → Zum Home-Bildschirm → Hinzufügen tippen.",
+    "installAndroid": "Öffne in Chrome das Menü ⋮, wähle „Installieren“ oder „Zum Startbildschirm hinzufügen“ und folge den Anweisungen.",
+    "download": "HTML für die Offline-Nutzung laden",
+    "browserUpdates": "Der Browser sucht bei jedem Öffnen nach Updates.",
+    "updates": "Zum Aktualisieren der installierten App „Updates suchen und installieren“ wählen. Die neue Version wird beim nächsten Öffnen aktiv.",
+    "downloadHelp": "Speichert die aktuelle Version als Offline-HTML. Die installierte App bleibt unverändert. Nach einem Update die Datei erneut herunterladen.",
+    "fixedVersion": "Die HTML-Datei wird auch mit Internetverbindung nicht automatisch aktualisiert. Lade sie für eine neuere Version erneut herunter.",
+    "author": "TaiOne klingt wie Taiwan. Wenn dir diese kleinen Helfer gefallen, hoffe ich, dass dir auch Taiwan ein wenig mehr ans Herz wächst.",
+    "feedback": "Problem melden / Vorschlag / Wunsch",
+    "clear": "Löschen",
+    "checkUpdate": "Updates suchen und installieren",
+    "checking": "Suche läuft…",
+    "latest": "Die Version ist aktuell.",
+    "updated": "Das Update wird beim nächsten Öffnen wirksam.",
+    "updateFailed": "Update fehlgeschlagen. Prüfe die Verbindung und versuche es erneut."
+  },
+  "it": {
+    "name": "Italiano",
+    "pastTitle": "Cronologia versioni",
+    "pastCurrent": "Versione attuale",
+    "pastHint": "Apri una versione fissa in una nuova scheda con impostazioni separate o scarica il file HTML. La versione attuale non cambia.",
+    "openPast": "Apri",
+    "savePast": "Scarica",
+    "pastAll": "Mostra tutte le versioni",
+    "pastLoading": "Caricamento…",
+    "pastEmpty": "Nessuna versione precedente disponibile.",
+    "pastUnavailable": "Controlla la connessione e riapri la cronologia.",
+    "language": "Lingua",
+    "auto": "Automatica",
+    "help": "Guida",
+    "close": "Chiudi",
+    "installApple": "In Safari tocca Condividi → Aggiungi alla schermata Home → Aggiungi.",
+    "installAndroid": "In Chrome, apri il menu ⋮, scegli Installa o Aggiungi a schermata Home e segui le istruzioni.",
+    "download": "Scarica HTML per l’uso offline",
+    "browserUpdates": "Il browser cerca aggiornamenti a ogni apertura.",
+    "updates": "Per aggiornare l’app installata, seleziona «Cerca e installa aggiornamenti». La nuova versione sarà attiva alla prossima apertura.",
+    "downloadHelp": "Salva la versione attuale come HTML offline senza aggiornare l’app installata. Scarica di nuovo il file dopo l’aggiornamento.",
+    "fixedVersion": "Il file HTML non si aggiorna da solo, nemmeno online. Scaricalo di nuovo per ottenere una versione più recente.",
+    "author": "TaiOne suona come Taiwan. Se questi piccoli strumenti ti piacciono, spero che ti facciano amare un po’ di più anche Taiwan.",
+    "feedback": "Segnala problema / suggerimento / idea",
+    "clear": "Azzera",
+    "checkUpdate": "Cerca e installa aggiornamenti",
+    "checking": "Verifica in corso…",
+    "latest": "Hai già la versione più recente.",
+    "updated": "L’aggiornamento sarà applicato alla prossima apertura.",
+    "updateFailed": "Aggiornamento non riuscito. Verifica la connessione e riprova."
+  },
+  "ru": {
+    "name": "Русский",
+    "pastTitle": "История версий",
+    "pastCurrent": "Текущая версия",
+    "pastHint": "Откройте версию без автообновлений в новой вкладке с отдельными настройками или скачайте HTML-файл. Текущая версия не изменится.",
+    "openPast": "Открыть",
+    "savePast": "Скачать",
+    "pastAll": "Все версии",
+    "pastLoading": "Загрузка…",
+    "pastEmpty": "Нет доступных предыдущих версий.",
+    "pastUnavailable": "Проверьте подключение и снова откройте историю версий.",
+    "language": "Язык",
+    "auto": "Автоматически",
+    "help": "Справка",
+    "close": "Закрыть",
+    "installApple": "В Safari нажмите «Поделиться» → «На экран Домой» → «Добавить».",
+    "installAndroid": "В Chrome откройте меню ⋮, выберите «Установить» или «Добавить на главный экран» и следуйте инструкциям.",
+    "download": "Скачать HTML для работы офлайн",
+    "browserUpdates": "При каждом открытии браузер проверяет обновления.",
+    "updates": "Чтобы обновить установленное приложение, нажмите «Проверить и установить обновления». Новая версия откроется при следующем запуске.",
+    "downloadHelp": "Сохраните текущую версию в автономный HTML-файл. Скачивание не обновляет установленное приложение. После обновления скачайте файл снова.",
+    "fixedVersion": "HTML-файл не обновляется автоматически даже при подключении к интернету. Чтобы получить новую версию, скачайте файл ещё раз.",
+    "author": "TaiOne созвучно слову «Тайвань». Надеюсь, если вам понравятся эти маленькие инструменты, Тайвань тоже станет вам чуточку ближе.",
+    "feedback": "Сообщить о проблеме / идея / пожелание",
+    "clear": "Сброс",
+    "checkUpdate": "Проверить и установить обновления",
+    "checking": "Проверка…",
+    "latest": "У вас последняя версия.",
+    "updated": "Новая версия будет доступна при следующем запуске.",
+    "updateFailed": "Не удалось обновить. Проверьте подключение и повторите попытку."
+  },
+  "tr": {
+    "name": "Türkçe",
+    "pastTitle": "Sürüm geçmişi",
+    "pastCurrent": "Geçerli sürüm",
+    "pastHint": "Ayarları ayrı tutulan sabit bir sürümü yeni sekmede açın veya HTML dosyasını indirin. Geçerli sürüm değişmez.",
+    "openPast": "Aç",
+    "savePast": "İndir",
+    "pastAll": "Tüm sürümleri göster",
+    "pastLoading": "Yükleniyor…",
+    "pastEmpty": "Önceki sürüm yok.",
+    "pastUnavailable": "Bağlantıyı kontrol edip sürüm geçmişini yeniden açın.",
+    "language": "Dil",
+    "auto": "Otomatik",
+    "help": "Yardım",
+    "close": "Kapat",
+    "installApple": "Safari’de Paylaş → Ana Ekrana Ekle → Ekle seçeneklerine dokunun.",
+    "installAndroid": "Chrome’da ⋮ menüsünü açın, Yükle veya Ana ekrana ekle seçeneğine dokunun ve talimatları izleyin.",
+    "download": "Çevrimdışı HTML dosyasını indir",
+    "browserUpdates": "Tarayıcı her açılışta güncellemeleri denetler.",
+    "updates": "Yüklü uygulamayı güncellemek için “Güncellemeleri denetle ve yükle” seçeneğine dokunun. Yeni sürüm bir sonraki açılışta etkinleşir.",
+    "downloadHelp": "Geçerli sürümü çevrimdışı HTML olarak kaydeder. Yüklü uygulama güncellenmez. Güncellemeden sonra dosyayı yeniden indirin.",
+    "fixedVersion": "HTML dosyası internete bağlıyken bile otomatik olarak güncellenmez. Yeni sürüm için dosyayı yeniden indirin.",
+    "author": "TaiOne, Tayvan gibi okunuyor. Umarım bu küçük araçları beğenir ve Tayvan’ı da biraz daha seversiniz.",
+    "feedback": "Sorun bildir / öneri / yeni uygulama isteği",
+    "clear": "Sıfırla",
+    "checkUpdate": "Güncellemeleri denetle ve yükle",
+    "checking": "Kontrol ediliyor…",
+    "latest": "Sürüm güncel.",
+    "updated": "Güncelleme bir sonraki açılışta uygulanacak.",
+    "updateFailed": "Güncelleme başarısız. Bağlantıyı kontrol edip tekrar deneyin."
+  },
+  "ar": {
+    "name": "العربية",
+    "pastTitle": "سجل الإصدارات",
+    "pastCurrent": "الإصدار الحالي",
+    "pastHint": "افتح إصدارًا ثابتًا بإعدادات مستقلة في علامة تبويب جديدة أو نزّل ملف HTML. لن يتغير الإصدار الحالي.",
+    "openPast": "فتح",
+    "savePast": "تنزيل",
+    "pastAll": "عرض كل الإصدارات",
+    "pastLoading": "جارٍ التحميل…",
+    "pastEmpty": "لا توجد إصدارات سابقة متاحة.",
+    "pastUnavailable": "تحقق من الاتصال بالإنترنت وافتح سجل الإصدارات مجددًا.",
+    "language": "اللغة",
+    "auto": "تلقائي",
+    "help": "المساعدة",
+    "close": "إغلاق",
+    "installApple": "في Safari اختر مشاركة ← إضافة إلى الشاشة الرئيسية ← إضافة.",
+    "installAndroid": "في Chrome، افتح قائمة ⋮ واختر «تثبيت» أو «إضافة إلى الشاشة الرئيسية»، ثم اتبع التعليمات.",
+    "download": "تنزيل ملف HTML للعمل دون اتصال",
+    "browserUpdates": "يتحقق المتصفح من التحديثات عند كل فتح.",
+    "updates": "لتحديث التطبيق المثبّت، اختر «التحقق من التحديثات وتثبيتها». يسري التحديث عند فتح التطبيق مجددًا.",
+    "downloadHelp": "احفظ الإصدار الحالي كملف HTML للاستخدام دون اتصال. لا يؤدي التنزيل إلى تحديث التطبيق المثبّت. نزّل الملف مجددًا بعد التحديث.",
+    "fixedVersion": "لا يتحدّث ملف HTML تلقائيًا حتى عند الاتصال بالإنترنت. نزّله مرة أخرى للحصول على إصدار أحدث.",
+    "author": "يُشبه نطق TaiOne اسم تايوان. إذا أعجبتك هذه الأدوات الصغيرة، فأتمنى أن تحبّ تايوان أكثر قليلًا أيضًا.",
+    "feedback": "الإبلاغ عن مشكلة / اقتراح / أمنية",
+    "clear": "مسح",
+    "checkUpdate": "التحقق من التحديثات وتثبيتها",
+    "checking": "جارٍ التحقّق…",
+    "latest": "لديك أحدث إصدار.",
+    "updated": "سيُطبَّق التحديث عند فتح التطبيق في المرة القادمة.",
+    "updateFailed": "تعذّر التحديث. تحقّق من الاتصال وحاول مجددًا."
+  },
+  "hi": {
+    "name": "हिन्दी",
+    "pastTitle": "संस्करण इतिहास",
+    "pastCurrent": "मौजूदा संस्करण",
+    "pastHint": "अलग सेटिंग वाला पुराना संस्करण नए टैब में खोलें या HTML फ़ाइल डाउनलोड करें। यह अपने आप अपडेट नहीं होगा और मौजूदा संस्करण नहीं बदलेगा।",
+    "openPast": "खोलें",
+    "savePast": "डाउनलोड करें",
+    "pastAll": "सभी संस्करण दिखाएँ",
+    "pastLoading": "लोड हो रहा है…",
+    "pastEmpty": "कोई पुराना संस्करण उपलब्ध नहीं है।",
+    "pastUnavailable": "इंटरनेट कनेक्शन जाँचें और इतिहास फिर से खोलें।",
+    "language": "भाषा",
+    "auto": "स्वचालित",
+    "help": "सहायता",
+    "close": "बंद करें",
+    "installApple": "Safari में शेयर करें → होम स्क्रीन पर जोड़ें → जोड़ें पर टैप करें।",
+    "installAndroid": "Chrome में ⋮ मेन्यू खोलें, इंस्टॉल करें या होम स्क्रीन पर जोड़ें चुनें और निर्देशों का पालन करें।",
+    "download": "ऑफ़लाइन इस्तेमाल के लिए HTML डाउनलोड करें",
+    "browserUpdates": "ब्राउज़र हर बार खोलने पर अपडेट जाँचता है।",
+    "updates": "इंस्टॉल किए गए ऐप को अपडेट करने के लिए “अपडेट देखें और इंस्टॉल करें” चुनें। अगली बार खोलने पर नया संस्करण चलेगा।",
+    "downloadHelp": "मौजूदा संस्करण को ऑफ़लाइन HTML फ़ाइल में सहेजें। डाउनलोड से इंस्टॉल किया गया ऐप अपडेट नहीं होगा। अपडेट के बाद फ़ाइल फिर डाउनलोड करें।",
+    "fixedVersion": "इंटरनेट से जुड़े होने पर भी HTML फ़ाइल अपने आप अपडेट नहीं होती। नए संस्करण के लिए इसे दोबारा डाउनलोड करें।",
+    "author": "TaiOne सुनने में ताइवान जैसा लगता है। उम्मीद है कि अगर आपको ये छोटे-छोटे टूल पसंद आएँ, तो ताइवान भी थोड़ा और प्यारा लगेगा।",
+    "feedback": "समस्या रिपोर्ट / सुझाव / नए ऐप का अनुरोध",
+    "clear": "रीसेट",
+    "checkUpdate": "अपडेट देखें और इंस्टॉल करें",
+    "checking": "जाँच जारी है…",
+    "latest": "आपके पास नवीनतम संस्करण है।",
+    "updated": "अगली बार ऐप खोलने पर नया संस्करण लागू होगा।",
+    "updateFailed": "अपडेट नहीं हुआ। कनेक्शन जाँचकर फिर प्रयास करें।"
+  },
+  "bn": {
+    "name": "বাংলা",
+    "pastTitle": "সংস্করণের ইতিহাস",
+    "pastCurrent": "বর্তমান সংস্করণ",
+    "pastHint": "আলাদা সেটিংসসহ পুরোনো সংস্করণ নতুন ট্যাবে খুলুন বা HTML ফাইল ডাউনলোড করুন। এটি নিজে থেকে আপডেট হবে না এবং বর্তমান সংস্করণ বদলাবে না।",
+    "openPast": "খুলুন",
+    "savePast": "ডাউনলোড",
+    "pastAll": "সব সংস্করণ দেখুন",
+    "pastLoading": "লোড হচ্ছে…",
+    "pastEmpty": "কোনো পুরোনো সংস্করণ নেই।",
+    "pastUnavailable": "ইন্টারনেট সংযোগ দেখে আবার ইতিহাস খুলুন।",
+    "language": "ভাষা",
+    "auto": "স্বয়ংক্রিয়",
+    "help": "সহায়তা",
+    "close": "বন্ধ করুন",
+    "installApple": "Safari-তে শেয়ার → হোম স্ক্রিনে যোগ করুন → যোগ করুন চাপুন।",
+    "installAndroid": "Chrome-এ ⋮ মেনু খুলুন, ইনস্টল করুন বা হোম স্ক্রিনে যোগ করুন বেছে নিন এবং নির্দেশনা অনুসরণ করুন।",
+    "download": "অফলাইনে ব্যবহারের জন্য HTML ডাউনলোড করুন",
+    "browserUpdates": "ব্রাউজার প্রতিবার খোলার সময় আপডেট খোঁজে।",
+    "updates": "ইনস্টল করা অ্যাপ আপডেট করতে “আপডেট খুঁজুন ও ইনস্টল করুন” বেছে নিন। পরের বার খুললে নতুন সংস্করণ চালু হবে।",
+    "downloadHelp": "বর্তমান সংস্করণ অফলাইন HTML ফাইল হিসেবে রাখুন। ডাউনলোড করলে ইনস্টল করা অ্যাপ আপডেট হয় না। আপডেটের পর আবার ডাউনলোড করুন।",
+    "fixedVersion": "ইন্টারনেট সংযোগ থাকলেও HTML ফাইল নিজে থেকে আপডেট হয় না। নতুন সংস্করণের জন্য আবার ডাউনলোড করুন।",
+    "author": "TaiOne নামটি শুনতে তাইওয়ানের মতো। আশা করি এই ছোট ছোট টুলগুলো আপনার ভালো লাগলে তাইওয়ানকেও আরেকটু বেশি ভালো লাগবে।",
+    "feedback": "সমস্যা জানান / পরামর্শ / নতুন অ্যাপের অনুরোধ",
+    "clear": "মুছুন",
+    "checkUpdate": "আপডেট খুঁজুন ও ইনস্টল করুন",
+    "checking": "যাচাই চলছে…",
+    "latest": "আপনার কাছে সর্বশেষ সংস্করণ আছে।",
+    "updated": "পরের বার অ্যাপ খুললে নতুন সংস্করণ চালু হবে।",
+    "updateFailed": "আপডেট হয়নি। সংযোগ দেখে আবার চেষ্টা করুন।"
+  },
+  "id": {
+    "name": "Bahasa Indonesia",
+    "pastTitle": "Riwayat versi",
+    "pastCurrent": "Versi saat ini",
+    "pastHint": "Buka versi tetap di tab baru dengan pengaturan terpisah atau unduh file HTML. Versi saat ini tidak berubah.",
+    "openPast": "Buka",
+    "savePast": "Unduh",
+    "pastAll": "Tampilkan semua versi",
+    "pastLoading": "Memuat…",
+    "pastEmpty": "Belum ada versi sebelumnya.",
+    "pastUnavailable": "Periksa koneksi internet dan buka kembali riwayat versi.",
+    "language": "Bahasa",
+    "auto": "Otomatis",
+    "help": "Bantuan",
+    "close": "Tutup",
+    "installApple": "Di Safari, ketuk Bagikan → Tambah ke Layar Utama → Tambah.",
+    "installAndroid": "Di Chrome, buka menu ⋮, pilih Instal atau Tambahkan ke layar utama, lalu ikuti petunjuknya.",
+    "download": "Unduh HTML untuk penggunaan offline",
+    "browserUpdates": "Browser memeriksa pembaruan setiap kali dibuka.",
+    "updates": "Untuk memperbarui aplikasi terinstal, pilih “Periksa dan instal pembaruan”. Versi baru berlaku saat aplikasi dibuka kembali.",
+    "downloadHelp": "Simpan versi saat ini sebagai HTML luring. Unduhan tidak memperbarui aplikasi terinstal. Unduh kembali setelah memperbarui aplikasi.",
+    "fixedVersion": "File HTML tidak diperbarui otomatis meskipun terhubung ke internet. Unduh lagi untuk mendapatkan versi yang lebih baru.",
+    "author": "TaiOne terdengar seperti Taiwan. Jika Anda menyukai alat-alat kecil ini, semoga Anda juga makin menyukai Taiwan.",
+    "feedback": "Laporkan masalah / saran / ide aplikasi",
+    "clear": "Hapus",
+    "checkUpdate": "Periksa dan instal pembaruan",
+    "checking": "Memeriksa…",
+    "latest": "Versi sudah terbaru.",
+    "updated": "Pembaruan akan diterapkan saat aplikasi dibuka kembali.",
+    "updateFailed": "Pembaruan gagal. Periksa koneksi dan coba lagi."
+  },
+  "vi": {
+    "name": "Tiếng Việt",
+    "pastTitle": "Lịch sử phiên bản",
+    "pastCurrent": "Phiên bản hiện tại",
+    "pastHint": "Mở phiên bản cố định trong thẻ mới với cài đặt riêng hoặc tải tệp HTML. Phiên bản hiện tại không thay đổi.",
+    "openPast": "Mở",
+    "savePast": "Tải xuống",
+    "pastAll": "Hiện tất cả phiên bản",
+    "pastLoading": "Đang tải…",
+    "pastEmpty": "Chưa có phiên bản cũ.",
+    "pastUnavailable": "Kiểm tra kết nối rồi mở lại lịch sử phiên bản.",
+    "language": "Ngôn ngữ",
+    "auto": "Tự động",
+    "help": "Hướng dẫn",
+    "close": "Đóng",
+    "installApple": "Trong Safari, chạm Chia sẻ → Thêm vào MH chính → Thêm.",
+    "installAndroid": "Trong Chrome, mở trình đơn ⋮, chọn Cài đặt hoặc Thêm vào màn hình chính rồi làm theo hướng dẫn.",
+    "download": "Tải tệp HTML dùng ngoại tuyến",
+    "browserUpdates": "Trình duyệt kiểm tra cập nhật mỗi khi mở.",
+    "updates": "Để cập nhật ứng dụng đã cài, chọn “Kiểm tra và cài đặt bản cập nhật”. Phiên bản mới có hiệu lực vào lần mở tiếp theo.",
+    "downloadHelp": "Lưu phiên bản hiện tại dưới dạng HTML ngoại tuyến. Việc tải xuống không cập nhật ứng dụng đã cài. Hãy tải lại tệp sau khi cập nhật.",
+    "fixedVersion": "Tệp HTML không tự cập nhật ngay cả khi có mạng. Hãy tải lại để dùng phiên bản mới hơn.",
+    "author": "TaiOne nghe gần giống Taiwan, tên tiếng Anh của Đài Loan. Nếu bạn thích những công cụ nhỏ này, hy vọng bạn cũng sẽ yêu Đài Loan thêm một chút.",
+    "feedback": "Báo lỗi / góp ý / đề xuất ứng dụng",
+    "clear": "Xóa",
+    "checkUpdate": "Kiểm tra và cài đặt bản cập nhật",
+    "checking": "Đang kiểm tra…",
+    "latest": "Bạn đang dùng phiên bản mới nhất.",
+    "updated": "Bản cập nhật sẽ có hiệu lực khi mở ứng dụng lần tới.",
+    "updateFailed": "Không thể cập nhật. Hãy kiểm tra kết nối và thử lại."
+  },
+  "th": {
+    "name": "ไทย",
+    "pastTitle": "ประวัติเวอร์ชัน",
+    "pastCurrent": "เวอร์ชันปัจจุบัน",
+    "pastHint": "เปิดเวอร์ชันเก่าที่ไม่อัปเดตอัตโนมัติในแท็บใหม่โดยแยกการตั้งค่า หรือดาวน์โหลดไฟล์ HTML เวอร์ชันปัจจุบันจะไม่เปลี่ยนแปลง",
+    "openPast": "เปิด",
+    "savePast": "ดาวน์โหลด",
+    "pastAll": "แสดงทุกเวอร์ชัน",
+    "pastLoading": "กำลังโหลด…",
+    "pastEmpty": "ไม่มีเวอร์ชันเก่าให้ใช้",
+    "pastUnavailable": "ตรวจสอบการเชื่อมต่อแล้วเปิดประวัติเวอร์ชันอีกครั้ง",
+    "language": "ภาษา",
+    "auto": "อัตโนมัติ",
+    "help": "วิธีใช้",
+    "close": "ปิด",
+    "installApple": "ใน Safari แตะแชร์ → เพิ่มไปยังหน้าจอโฮม → เพิ่ม",
+    "installAndroid": "ใน Chrome ให้เปิดเมนู ⋮ เลือกติดตั้งหรือเพิ่มลงในหน้าจอหลัก แล้วทำตามคำแนะนำ",
+    "download": "ดาวน์โหลด HTML สำหรับใช้ออฟไลน์",
+    "browserUpdates": "เบราว์เซอร์จะตรวจสอบการอัปเดตทุกครั้งที่เปิด",
+    "updates": "หากต้องการอัปเดตแอปที่ติดตั้ง ให้เลือก “ตรวจสอบและติดตั้งการอัปเดต” เวอร์ชันใหม่จะมีผลเมื่อเปิดครั้งถัดไป",
+    "downloadHelp": "บันทึกเวอร์ชันปัจจุบันเป็นไฟล์ HTML ออฟไลน์ การดาวน์โหลดจะไม่อัปเดตแอปที่ติดตั้ง โปรดดาวน์โหลดไฟล์อีกครั้งหลังอัปเดต",
+    "fixedVersion": "ไฟล์ HTML จะไม่อัปเดตอัตโนมัติแม้จะเชื่อมต่ออินเทอร์เน็ต หากต้องการเวอร์ชันใหม่ ให้ดาวน์โหลดอีกครั้ง",
+    "author": "TaiOne ออกเสียงคล้ายกับคำว่าไต้หวัน ถ้าคุณชอบเครื่องมือเล็ก ๆ เหล่านี้ ก็หวังว่าคุณจะชอบไต้หวันมากขึ้นอีกนิดด้วย",
+    "feedback": "แจ้งปัญหา / ข้อเสนอแนะ / ขอแอปใหม่",
+    "clear": "ล้าง",
+    "checkUpdate": "ตรวจสอบและติดตั้งการอัปเดต",
+    "checking": "กำลังตรวจสอบ…",
+    "latest": "คุณใช้เวอร์ชันล่าสุดแล้ว",
+    "updated": "เวอร์ชันใหม่จะมีผลเมื่อเปิดแอปครั้งถัดไป",
+    "updateFailed": "อัปเดตไม่สำเร็จ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง"
+  }
+};
+
+// Merge en/zh-TW rich strings and concise localized core labels across all 18 locales.
+Object.assign(messages.en, extraMessages.en);
+Object.assign(messages['zh-TW'], extraMessages['zh-TW']);
+const compactKeys = [
+  'appName','otherApps','startFullscreen','modeDeadPixel','modeGrayscale','modeBleed','modeBurnin','modeGhosting','modeRefresh',
+  'reportTitle','exportJson','importJson','markSpot','statusUntested','statusPass','statusIssue','fullscreen','exitFullscreen',
+  'showControls','hideControls','exit','prev','next','shareTool','undo'
+];
+for (const [lang, values] of Object.entries(baseCompact)) {
+  const target = messages[lang];
+  if (!target) continue;
+  for (const [k, v] of Object.entries(extraMessages.en)) target[k] = v;
+  compactKeys.forEach((k, idx) => { target[k] = values[idx]; });
+  target.btnPass = target.statusPass;
+  target.btnIssue = target.statusIssue;
+}
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base, ...parts] = tag.toLowerCase().replaceAll('_', '-').split('-');
+  if (base === 'zh') {
+    if (parts.includes('hant')) return 'zh-TW';
+    if (parts.includes('hans')) return 'zh-CN';
+    return parts.some(part => ['tw', 'hk', 'mo'].includes(part)) ? 'zh-TW' : 'zh-CN';
+  }
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+const STORAGE_LANG = 'dead-pixel.language';
+const STORAGE_REPORT = 'dead-pixel.report.v1';
+const REPORT_SCHEMA = 1;
+const MODES = ['deadpixel', 'grayscale', 'bleed', 'burnin', 'ghosting', 'refresh'];
+
+const el = id => document.getElementById(id);
+const language = el('language');
+const dialog = el('helpDialog');
+const stage = el('stage');
+const colorLayer = el('stageColorLayer');
+const canvas = el('stageCanvas');
+const ctx = canvas.getContext('2d', { alpha: false });
+const gridOverlay = el('stageGridOverlay');
+const pinsLayer = el('stagePinsLayer');
+const banner = el('stageBanner');
+const washGate = el('stageWashGate');
+const hud = el('stageHud');
+const unhideBtn = el('stageUnhide');
+const toast = el('toast');
+const toastText = el('toastText');
+const toastUndo = el('toastUndo');
+
+let toastTimer = 0;
+let bannerTimer = 0;
+let undoHandler = null;
+let currentLang = 'en';
+let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+try { choice ||= matchLanguage(localStorage.getItem('archive:dead-pixel:v001:' + STORAGE_LANG)); } catch {}
+
+// ---------- Safe Global Error Escape Hatch ----------
+function showErrorBanner() {
+  const b = el('errorBanner');
+  if (b) b.hidden = false;
+}
+window.addEventListener('error', showErrorBanner);
+window.addEventListener('unhandledrejection', showErrorBanner);
+el('errorReload').onclick = () => {
+  el('errorBanner').hidden = true;
+  if (location.protocol !== 'file:') location.assign(location.href);
+  else {
+    closeStage();
+    applyTranslations();
+    startRafLoop();
+  }
+};
+
+// ---------- Top Layer Toast & Undo (R098 + R099) ----------
+function hideToast() {
+  clearTimeout(toastTimer);
+  toast.classList.remove('show', 'interactive');
+  toastUndo.hidden = true;
+  undoHandler = null;
+  if (typeof toast.hidePopover === 'function') {
+    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+  }
+}
+
+function showToast(message, durationMs = 1800, onUndo = null) {
+  if (!toast) return;
+  clearTimeout(toastTimer);
+  toastText.textContent = String(message ?? '');
+  undoHandler = typeof onUndo === 'function' ? onUndo : null;
+  toastUndo.hidden = !undoHandler;
+  toast.classList.toggle('interactive', Boolean(undoHandler));
+  if (typeof toast.showPopover === 'function') {
+    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+    try { toast.showPopover(); } catch {}
+  }
+  toast.classList.add('show');
+  toastTimer = setTimeout(hideToast, durationMs);
+}
+
+toastUndo.onclick = () => {
+  const fn = undoHandler;
+  hideToast();
+  if (fn) fn();
+};
+
+// ---------- Language & Translation ----------
+const t = key => (messages[currentLang] && messages[currentLang][key]) || messages.en[key] || key;
+
+el('version').textContent = RELEASE + ' · Beta';
+language.add(new Option('', 'auto'));
+for (const [code, text] of Object.entries(messages)) language.add(new Option(text.name, code));
+
+const MODE_CARD_IDS = {
+  deadpixel: 'mode-deadpixel',
+  grayscale: 'mode-grayscale',
+  bleed: 'mode-bleed',
+  burnin: 'mode-burnin',
+  ghosting: 'mode-ghosting',
+  refresh: 'mode-refresh'
+};
+
+const MODE_DOT_IDS = {
+  deadpixel: 'dot-deadpixel',
+  grayscale: 'dot-grayscale',
+  bleed: 'dot-bleed',
+  burnin: 'dot-burnin',
+  ghosting: 'dot-ghosting',
+  refresh: 'dot-refresh'
+};
+
+function setRichText(node, raw) {
+  const str = String(raw ?? '');
+  if (!str.includes('**')) {
+    node.textContent = str;
+    return;
+  }
+  const parts = str.split(/\*\*(.+?)\*\*/g);
+  node.replaceChildren();
+  parts.forEach((part, idx) => {
+    if (!part) return;
+    if (idx % 2 === 1) {
+      const strong = document.createElement('strong');
+      strong.textContent = part;
+      node.append(strong);
+    } else {
+      node.append(document.createTextNode(part));
+    }
+  });
+}
+
+function applyTranslations() {
+  currentLang = choice || detectLanguage(navigator.languages, navigator.language);
+  const dict = messages[currentLang] || messages.en;
+  document.documentElement.lang = currentLang;
+  document.documentElement.dir = currentLang === 'ar' ? 'rtl' : 'ltr';
+  document.title = dict.appName || 'Dead Pixel Test';
+  language.options[0].textContent = dict.auto;
+  language.value = choice || 'auto';
+
+  for (const id of ['language', 'help', 'close']) {
+    el(id).setAttribute('aria-label', dict[id]);
+  }
+  el('stageExit').setAttribute('aria-label', dict.exit);
+  el('stagePrev').setAttribute('aria-label', dict.prev);
+  el('stageNext').setAttribute('aria-label', dict.next);
+  el('stageHide').setAttribute('aria-label', dict.hideControls);
+
+  for (const node of document.querySelectorAll('[data-text]')) {
+    const key = node.dataset.text;
+    if (dict[key] !== undefined) setRichText(node, dict[key]);
+  }
+  for (const node of document.querySelectorAll('[data-aria]')) {
+    const key = node.dataset.aria;
+    if (dict[key] !== undefined) node.setAttribute('aria-label', dict[key]);
+  }
+
+  const fb = el('feedback');
+  if (fb) {
+    const params = new URLSearchParams({ app: 'dead-pixel', v: RELEASE, lang: currentLang });
+    fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+  }
+
+  renderReport();
+  updateSpecsUI();
+  if (stageOpen) {
+    renderStageChrome();
+    renderActiveStep(true);
+  }
+}
+
+language.onchange = () => {
+  choice = matchLanguage(language.value);
+  try {
+    if (choice) localStorage.setItem('archive:dead-pixel:v001:' + STORAGE_LANG, choice);
+    else localStorage.removeItem('archive:dead-pixel:v001:' + STORAGE_LANG);
+  } catch {}
+  if (location.protocol !== 'file:') {
+    const url = new URL(location.href);
+    url.searchParams.delete('lang');
+    history.replaceState(null, '', url);
+  }
+  applyTranslations();
+};
+window.addEventListener('languagechange', () => { if (!choice) applyTranslations(); });
+el('help').onclick = () => dialog.showModal();
+
+// ---------- Share Tool (R053: Pure utility -> inside Help dialog) ----------
+el('shareTool').onclick = async () => {
+  const url = location.protocol === 'file:'
+    ? 'https://peterkuo.github.io/dead-pixel/'
+    : (location.origin + location.pathname);
+  const title = t('appName');
+  const shareText = `${title} — ${t('descDeadPixel')} / Hz`;
+  if (navigator.share) {
+    try {
+      await navigator.share({ title, text: shareText, url });
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(`${shareText} ${url}`);
+    showToast(t('shareCopied'));
+  } catch {
+    showToast(t('shareFailed'));
+  }
+};
+
+// ---------- Report & Coordinate Pinning (Local Storage + JSON Backup) ----------
+function emptyReport() {
+  return {
+    schemaVersion: REPORT_SCHEMA,
+    statuses: {},
+    pins: [],
+    updatedAt: new Date().toISOString()
+  };
+}
+
+function sanitizeReport(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return emptyReport();
+  const statuses = {};
+  if (raw.statuses && typeof raw.statuses === 'object' && !Array.isArray(raw.statuses)) {
+    for (const m of MODES) {
+      const v = raw.statuses[m];
+      if (v === 'pass' || v === 'issue') statuses[m] = v;
+    }
+  }
+  const pins = [];
+  if (Array.isArray(raw.pins)) {
+    for (const p of raw.pins.slice(0, 100)) {
+      if (!p || typeof p !== 'object') continue;
+      const mode = MODES.includes(p.mode) ? p.mode : 'deadpixel';
+      const stepKey = typeof p.stepKey === 'string' ? p.stepKey.slice(0, 40) : 'stepBlack';
+      const x = Number.isFinite(p.x) ? Math.max(0, Math.min(100, Math.round(p.x * 10) / 10)) : 50;
+      const y = Number.isFinite(p.y) ? Math.max(0, Math.min(100, Math.round(p.y * 10) / 10)) : 50;
+      const id = typeof p.id === 'string' ? p.id.slice(0, 32) : ('p-' + Math.random().toString(36).slice(2, 9));
+      const ts = typeof p.ts === 'string' ? p.ts.slice(0, 32) : new Date().toISOString();
+      pins.push({ id, mode, stepKey, x, y, ts });
+    }
+  }
+  return {
+    schemaVersion: REPORT_SCHEMA,
+    statuses,
+    pins,
+    updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt.slice(0, 32) : new Date().toISOString()
+  };
+}
+
+let reportData = (() => {
+  try {
+    const raw = localStorage.getItem('archive:dead-pixel:v001:' + STORAGE_REPORT);
+    if (!raw) return emptyReport();
+    return sanitizeReport(JSON.parse(raw));
+  } catch {
+    return emptyReport();
+  }
+})();
+
+function saveReport() {
+  reportData.updatedAt = new Date().toISOString();
+  try {
+    localStorage.setItem('archive:dead-pixel:v001:' + STORAGE_REPORT, JSON.stringify(reportData));
+  } catch {}
+}
+
+function setModeStatus(mode, status) {
+  if (status === 'pass' || status === 'issue') {
+    if (reportData.statuses[mode] === status) delete reportData.statuses[mode];
+    else reportData.statuses[mode] = status;
+  } else {
+    delete reportData.statuses[mode];
+  }
+  saveReport();
+  renderReport();
+  if (stageOpen) renderStageChrome();
+}
+
+function cycleModeStatus(mode) {
+  const cur = reportData.statuses[mode];
+  const next = cur === undefined ? 'pass' : cur === 'pass' ? 'issue' : undefined;
+  setModeStatus(mode, next);
+}
+
+const MODE_TITLE_KEYS = {
+  deadpixel: 'modeDeadPixel',
+  grayscale: 'modeGrayscale',
+  bleed: 'modeBleed',
+  burnin: 'modeBurnin',
+  ghosting: 'modeGhosting',
+  refresh: 'modeRefresh'
+};
+
+function renderReport() {
+  let checked = 0;
+  for (const m of MODES) {
+    const st = reportData.statuses[m];
+    if (st) checked++;
+    const dot = el(MODE_DOT_IDS[m]);
+    if (dot) dot.className = 'status-dot' + (st ? ' ' + st : '');
+  }
+  el('reportSummary').textContent = `${checked} / ${MODES.length} · ${reportData.pins.length}`;
+
+  const list = el('checklistItems');
+  list.replaceChildren();
+  for (const m of MODES) {
+    const st = reportData.statuses[m];
+    const li = document.createElement('li');
+    const name = document.createElement('span');
+    name.className = 'check-name';
+    name.textContent = t(MODE_TITLE_KEYS[m]);
+
+    const btns = document.createElement('div');
+    btns.className = 'check-btns';
+    const passBtn = document.createElement('button');
+    passBtn.type = 'button';
+    passBtn.className = 'pill-toggle' + (st === 'pass' ? ' active-pass' : '');
+    passBtn.textContent = t('btnPass');
+    passBtn.onclick = () => setModeStatus(m, 'pass');
+
+    const issueBtn = document.createElement('button');
+    issueBtn.type = 'button';
+    issueBtn.className = 'pill-toggle' + (st === 'issue' ? ' active-issue' : '');
+    issueBtn.textContent = t('btnIssue');
+    issueBtn.onclick = () => setModeStatus(m, 'issue');
+
+    btns.append(passBtn, issueBtn);
+    li.append(name, btns);
+    list.append(li);
+  }
+
+  el('pinsCount').textContent = String(reportData.pins.length);
+  const pinsUl = el('pinsList');
+  pinsUl.replaceChildren();
+  if (reportData.pins.length === 0) {
+    const li = document.createElement('li');
+    li.className = 'pin-empty';
+    li.textContent = t('noPins');
+    pinsUl.append(li);
+  } else {
+    for (const p of reportData.pins) {
+      const li = document.createElement('li');
+      const meta = document.createElement('span');
+      meta.className = 'pin-meta';
+      meta.textContent = `${t(MODE_TITLE_KEYS[p.mode])} · ${t(p.stepKey)} (${p.x}%, ${p.y}%)`;
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'pin-del';
+      del.textContent = t('deletePin');
+      del.onclick = () => {
+        reportData.pins = reportData.pins.filter(item => item.id !== p.id);
+        saveReport();
+        renderReport();
+        renderStagePins();
+        showToast(t('pinDeleted'));
+      };
+      li.append(meta, del);
+      pinsUl.append(li);
+    }
+  }
+}
+
+el('exportJson').onclick = () => {
+  const payload = JSON.stringify({
+    app: 'dead-pixel',
+    version: RELEASE,
+    exportedAt: new Date().toISOString(),
+    display: {
+      viewport: `${window.innerWidth}x${window.innerHeight}`,
+      dpr: window.devicePixelRatio || 1,
+      colorDepth: screen.colorDepth || 24,
+      gamut: detectGamut(),
+      measuredHz: hzEstimate ? Math.round(hzEstimate * 10) / 10 : null
+    },
+    report: reportData
+  }, null, 2);
+  try {
+    const blob = new Blob([payload], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.setAttribute('href', URL.createObjectURL(blob));
+    a.setAttribute('download', `dead-pixel-report-${new Date().toISOString().slice(0, 10)}.json`);
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    showToast(t('reportExported'));
+  } catch {
+    showToast(t('importFailed'));
+  }
+};
+
+el('importJson').onclick = () => el('importFile').click();
+el('importFile').onchange = async e => {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const parsed = JSON.parse(await file.text());
+    const candidate = parsed && parsed.report ? parsed.report : parsed;
+    if (!candidate || typeof candidate !== 'object' || (!candidate.statuses && !candidate.pins)) {
+      throw Error('Invalid schema');
+    }
+    reportData = sanitizeReport(candidate);
+    saveReport();
+    renderReport();
+    showToast(t('reportImported'));
+  } catch {
+    showToast(t('importFailed'));
+  }
+};
+
+el('clearReport').onclick = () => {
+  if (Object.keys(reportData.statuses).length === 0 && reportData.pins.length === 0) return;
+  const snapshot = JSON.stringify(reportData);
+  reportData = emptyReport();
+  saveReport();
+  renderReport();
+  showToast(t('reportCleared'), 4500, () => {
+    try { reportData = sanitizeReport(JSON.parse(snapshot)); } catch {}
+    saveReport();
+    renderReport();
+    showToast(t('undone'));
+  });
+};
+
+// ---------- Display Spec & Real-Time Hz Measurement ----------
+const frameDeltas = [];
+let hzRafId = 0;
+let lastFrameTs = 0;
+let hzEstimate = 0;
+let frameMsEstimate = 0;
+let droppedSpikes = 0;
+let lastUiTick = 0;
+const HZ_HISTORY_MAX = 120;
+const hzHistory = []; // rolling frame deltas (ms)
+
+function detectGamut() {
+  try {
+    if (matchMedia('(color-gamut: rec2020)').matches) return 'Rec.2020';
+    if (matchMedia('(color-gamut: p3)').matches) return 'P3';
+  } catch {}
+  return 'sRGB';
+}
+
+function median(arr) {
+  if (!arr.length) return 0;
+  const sorted = [...arr].sort((a, b) => a - b);
+  const mid = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+function updateSpecsUI() {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const dpr = Math.round((window.devicePixelRatio || 1) * 100) / 100;
+  el('specRes').textContent = `${vw} × ${vh}`;
+  el('specPhys').textContent = dpr > 1
+    ? `${Math.round(vw * dpr)} × ${Math.round(vh * dpr)} · ${dpr}x`
+    : `${dpr}x DPR`;
+  el('specGamut').textContent = detectGamut();
+  el('specDepth').textContent = `${screen.colorDepth || 24}-bit`;
+  if (hzEstimate > 0) {
+    el('specHz').textContent = `${hzEstimate.toFixed(1)} Hz`;
+    el('specFrameMs').textContent = `${frameMsEstimate.toFixed(1)} ms`;
+  }
+}
+
+function startRafLoop() {
+  if (hzRafId || document.hidden) return;
+  lastFrameTs = 0;
+  const tick = ts => {
+    hzRafId = 0;
+    if (document.hidden) return;
+    if (lastFrameTs > 0) {
+      const dt = ts - lastFrameTs;
+      if (dt > 1 && dt < 250) {
+        frameDeltas.push(dt);
+        if (frameDeltas.length > 60) frameDeltas.shift();
+        hzHistory.push(dt);
+        if (hzHistory.length > HZ_HISTORY_MAX) hzHistory.shift();
+        const med = median(frameDeltas);
+        if (med > 0) {
+          frameMsEstimate = med;
+          hzEstimate = 1000 / med;
+          if (dt > med * 1.65) droppedSpikes++;
+        }
+      }
+    }
+    lastFrameTs = ts;
+
+    if (ts - lastUiTick > 220) {
+      lastUiTick = ts;
+      updateSpecsUI();
+    }
+
+    if (stageOpen) drawAnimatedFrame(ts);
+    hzRafId = requestAnimationFrame(tick);
+  };
+  hzRafId = requestAnimationFrame(tick);
+}
+
+function stopRafLoop() {
+  if (hzRafId) {
+    cancelAnimationFrame(hzRafId);
+    hzRafId = 0;
+  }
+  lastFrameTs = 0;
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopRafLoop();
+  else startRafLoop();
+});
+
+// ---------- Diagnostic Steps Definition ----------
+const STEPS_BY_MODE = {
+  deadpixel: [
+    { key: 'stepBlack', type: 'solid', color: '#000000' },
+    { key: 'stepWhite', type: 'solid', color: '#ffffff' },
+    { key: 'stepRed', type: 'solid', color: '#ff0000' },
+    { key: 'stepGreen', type: 'solid', color: '#00ff00' },
+    { key: 'stepBlue', type: 'solid', color: '#0000ff' },
+    { key: 'stepCyan', type: 'solid', color: '#00ffff' },
+    { key: 'stepMagenta', type: 'solid', color: '#ff00ff' },
+    { key: 'stepYellow', type: 'solid', color: '#ffff00' },
+    { key: 'stepGray50', type: 'solid', color: '#808080' }
+  ],
+  grayscale: [
+    { key: 'stepGrayRamp', type: 'ramp', dir: 'h' },
+    { key: 'stepGrayRampV', type: 'ramp', dir: 'v' },
+    { key: 'stepGraySteps', type: 'steps' },
+    { key: 'stepNearBlack', type: 'near', range: 'black' },
+    { key: 'stepNearWhite', type: 'near', range: 'white' },
+    { key: 'stepRgbRamp', type: 'rgb-ramps' }
+  ],
+  bleed: [
+    { key: 'stepBleedBlack', type: 'solid', color: '#000000' },
+    { key: 'stepBleedDark', type: 'solid', color: '#141414' },
+    { key: 'stepBleedMid', type: 'solid', color: '#404040' },
+    { key: 'stepBleedWhite', type: 'solid', color: '#ffffff' }
+  ],
+  burnin: [
+    { key: 'stepBurnDark', type: 'solid', color: '#1a1a1a' },
+    { key: 'stepBurnGrid', type: 'checker', cell: 32 },
+    { key: 'stepBurnRed', type: 'solid', color: '#cc0000' },
+    { key: 'stepBurnBlue', type: 'solid', color: '#0033cc' },
+    { key: 'stepBurnWash', type: 'wash' }
+  ],
+  ghosting: [
+    { key: 'stepGhostTracks', type: 'ghost' },
+    { key: 'stepGhostSkip', type: 'frameskip' }
+  ],
+  refresh: [
+    { key: 'stepRefreshGraph', type: 'hzgraph' },
+    { key: 'stepSharpGrid', type: 'checker', cell: 1 },
+    { key: 'stepSharpText', type: 'sharpness' }
+  ]
+};
+
+// Fullscreen test sequence state
+let stageOpen = false;
+let activeMode = 'deadpixel';
+let activeStepIdx = 0;
+let sequenceAll = false;
+let gridVisible = false;
+let hudHidden = false;
+let grayStepLevels = 32; // cycles 16 -> 32 -> 64
+let ghostSpeedIdx = 1; // 480, 960, 1440 px/s
+const GHOST_SPEEDS = [480, 960, 1440];
+let washActive = false;
+let lastPointerPct = { x: 50, y: 50 };
+let motionX = 0;
+let lastMotionTs = 0;
+let frameSkipIdx = 0;
+let washOffset = 0;
+
+function isTestActive() {
+  return stageOpen;
+}
+
+function getCurrentStep() {
+  const steps = STEPS_BY_MODE[activeMode];
+  return steps[activeStepIdx] || steps[0];
+}
+
+function sizeCanvas() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2); // iOS memory safety cap
+  const w = Math.max(1, Math.floor(window.innerWidth));
+  const h = Math.max(1, Math.floor(window.innerHeight));
+  const targetW = Math.floor(w * dpr);
+  const targetH = Math.floor(h * dpr);
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    canvas.width = targetW;
+    canvas.height = targetH;
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { w, h, dpr };
+}
+
+function showStageBanner(text, ms = 1900) {
+  clearTimeout(bannerTimer);
+  banner.textContent = text;
+  banner.hidden = false;
+  bannerTimer = setTimeout(() => { banner.hidden = true; }, ms);
+}
+
+function openStage(mode, runAll = false) {
+  stageOpen = true;
+  sequenceAll = runAll;
+  activeMode = MODES.includes(mode) ? mode : 'deadpixel';
+  activeStepIdx = 0;
+  hudHidden = false;
+  washActive = false;
+  stage.hidden = false;
+  el('hub').setAttribute('inert', '');
+  renderStageChrome();
+  renderActiveStep(true);
+  showStageBanner(t('hintTapNext'), 2400);
+  startRafLoop();
+}
+
+function closeStage() {
+  stageOpen = false;
+  washActive = false;
+  washGate.hidden = true;
+  stage.hidden = true;
+  el('hub').removeAttribute('inert');
+  if (document.fullscreenElement) {
+    document.exitFullscreen?.().catch(() => {});
+  }
+  renderReport();
+}
+
+function stepForward(delta) {
+  washActive = false;
+  const steps = STEPS_BY_MODE[activeMode];
+  let nextIdx = activeStepIdx + delta;
+  if (sequenceAll) {
+    if (nextIdx >= steps.length) {
+      const mIdx = (MODES.indexOf(activeMode) + 1) % MODES.length;
+      activeMode = MODES[mIdx];
+      nextIdx = 0;
+    } else if (nextIdx < 0) {
+      const mIdx = (MODES.indexOf(activeMode) - 1 + MODES.length) % MODES.length;
+      activeMode = MODES[mIdx];
+      nextIdx = STEPS_BY_MODE[activeMode].length - 1;
+    }
+  } else {
+    nextIdx = (nextIdx + steps.length) % steps.length;
+  }
+  activeStepIdx = nextIdx;
+  renderStageChrome();
+  renderActiveStep(true);
+  if (hudHidden) {
+    showStageBanner(`${t(getCurrentStep().key)} (${activeStepIdx + 1}/${STEPS_BY_MODE[activeMode].length})`, 1400);
+  }
+}
+
+function renderStagePins() {
+  pinsLayer.replaceChildren();
+  const step = getCurrentStep();
+  for (const p of reportData.pins) {
+    if (p.mode !== activeMode || p.stepKey !== step.key) continue;
+    const dot = document.createElement('span');
+    dot.className = 'stage-pin-marker';
+    dot.style.left = p.x + '%';
+    dot.style.top = p.y + '%';
+    pinsLayer.append(dot);
+  }
+}
+
+function renderStageChrome() {
+  const steps = STEPS_BY_MODE[activeMode];
+  const step = getCurrentStep();
+  el('stageStepName').textContent = t(step.key);
+  el('stageStepIndex').textContent = `${activeStepIdx + 1} / ${steps.length}`;
+  hud.hidden = hudHidden;
+  unhideBtn.hidden = !hudHidden;
+
+  const st = reportData.statuses[activeMode];
+  const stBtn = el('stageStatus');
+  stBtn.className = 'hud-chip' + (st === 'pass' ? ' is-pass' : st === 'issue' ? ' is-issue' : '');
+  stBtn.textContent = st === 'pass' ? t('statusPass') : st === 'issue' ? t('statusIssue') : t('statusUntested');
+
+  el('stageFs').textContent = document.fullscreenElement ? t('exitFullscreen') : t('fullscreen');
+  el('stageFs').hidden = !document.documentElement.requestFullscreen;
+
+  const optBtn = el('stageOpt');
+  if (step.type === 'solid') {
+    optBtn.hidden = false;
+    optBtn.textContent = gridVisible ? t('gridOn') : t('gridOff');
+  } else if (step.type === 'steps') {
+    optBtn.hidden = false;
+    optBtn.textContent = `${t('stepsLabel')}: ${grayStepLevels}`;
+  } else if (step.type === 'ghost') {
+    optBtn.hidden = false;
+    optBtn.textContent = `${t('speedLabel')}: ${GHOST_SPEEDS[ghostSpeedIdx]} px/s`;
+  } else if (step.type === 'wash') {
+    optBtn.hidden = !washActive;
+    optBtn.textContent = t('washPause');
+  } else {
+    optBtn.hidden = true;
+  }
+
+  gridOverlay.hidden = !(step.type === 'solid' && gridVisible);
+  renderStagePins();
+}
+
+function renderActiveStep(forceReset = false) {
+  const step = getCurrentStep();
+  washGate.hidden = !(step.type === 'wash' && !washActive);
+
+  if (step.type === 'solid') {
+    colorLayer.style.background = step.color;
+    colorLayer.hidden = false;
+    canvas.hidden = true;
+    return;
+  }
+
+  colorLayer.hidden = true;
+  canvas.hidden = false;
+  const { w, h } = sizeCanvas();
+  if (forceReset) {
+    lastMotionTs = 0;
+  }
+
+  if (step.type === 'ramp') {
+    const grad = step.dir === 'v'
+      ? ctx.createLinearGradient(0, 0, 0, h)
+      : ctx.createLinearGradient(0, 0, w, 0);
+    grad.addColorStop(0, '#000');
+    grad.addColorStop(1, '#fff');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+  } else if (step.type === 'steps') {
+    const count = grayStepLevels;
+    const barW = w / count;
+    for (let i = 0; i < count; i++) {
+      const v = Math.round((i / (count - 1)) * 255);
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fillRect(Math.floor(i * barW), 0, Math.ceil(barW) + 1, h);
+    }
+  } else if (step.type === 'near') {
+    const isBlack = step.range === 'black';
+    ctx.fillStyle = isBlack ? '#000000' : '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+    const cols = 4, rows = 4;
+    const padX = Math.max(16, w * 0.08);
+    const padY = Math.max(24, h * 0.12);
+    const gridW = w - padX * 2;
+    const gridH = h - padY * 2 - 40;
+    const gap = 8;
+    const cw = (gridW - gap * (cols - 1)) / cols;
+    const ch = (gridH - gap * (rows - 1)) / rows;
+    ctx.font = '600 13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let i = 0; i < 16; i++) {
+      const r = Math.floor(i / cols);
+      const c = i % cols;
+      const lvl = isBlack ? i + 1 : 240 + i;
+      const x = padX + c * (cw + gap);
+      const y = padY + r * (ch + gap);
+      ctx.fillStyle = `rgb(${lvl},${lvl},${lvl})`;
+      ctx.fillRect(x, y, cw, ch);
+      ctx.strokeStyle = isBlack ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.14)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x, y, cw, ch);
+      ctx.fillStyle = isBlack ? '#8a8a8a' : '#555555';
+      ctx.fillText(String(lvl), x + cw / 2, y + ch / 2);
+    }
+  } else if (step.type === 'rgb-ramps') {
+    const colors = [
+      ['#000', '#fff'],
+      ['#000', '#f00'],
+      ['#000', '#0f0'],
+      ['#000', '#00f']
+    ];
+    const bh = h / colors.length;
+    colors.forEach(([a, b], i) => {
+      const g = ctx.createLinearGradient(0, 0, w, 0);
+      g.addColorStop(0, a);
+      g.addColorStop(1, b);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, Math.floor(i * bh), w, Math.ceil(bh) + 1);
+    });
+  } else if (step.type === 'checker') {
+    const cell = step.cell || 32;
+    if (cell === 1) {
+      // High-frequency crisp 1px alternating pixel check using ImageData at physical pixels
+      const pw = canvas.width;
+      const ph = canvas.height;
+      const img = ctx.createImageData(pw, ph);
+      const d = img.data;
+      for (let y = 0; y < ph; y++) {
+        const yBit = y & 1;
+        const rowOff = y * pw * 4;
+        for (let x = 0; x < pw; x++) {
+          const on = ((x & 1) ^ yBit) ? 255 : 0;
+          const o = rowOff + x * 4;
+          d[o] = on;
+          d[o + 1] = on;
+          d[o + 2] = on;
+          d[o + 3] = 255;
+        }
+      }
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.putImageData(img, 0, 0);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = '#0e0e0e';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#efefef';
+      for (let y = 0; y < h; y += cell) {
+        const shift = ((y / cell) | 0) % 2 ? cell : 0;
+        for (let x = shift; x < w; x += cell * 2) {
+          ctx.fillRect(x, y, cell, cell);
+        }
+      }
+    }
+  } else if (step.type === 'sharpness') {
+    ctx.fillStyle = '#f8f8f6';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#1f2622';
+    ctx.lineWidth = 1;
+    // Crisp alignment frame & corners
+    ctx.strokeRect(10.5, 10.5, w - 21, h - 21);
+    const pad = Math.max(24, Math.min(w, h) * 0.08);
+    // Concentric fine rings at center
+    ctx.strokeStyle = '#111';
+    for (let r = 12; r <= 72; r += 10) {
+      ctx.beginPath();
+      ctx.arc(w / 2, Math.min(h * 0.3, 180), r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // Line pair bars
+    const lx = pad;
+    const ly = Math.min(h * 0.48, 300);
+    for (let i = 0; i < 40; i++) {
+      ctx.fillStyle = i % 2 === 0 ? '#000' : '#fff';
+      ctx.fillRect(lx + i * 2, ly, 1, 36);
+      ctx.fillRect(lx + 110 + i * 3, ly, 1.5, 36);
+    }
+    // Text legibility ladder
+    ctx.fillStyle = '#111';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    let ty = ly + 56;
+    ctx.font = '700 18px system-ui, sans-serif';
+    ctx.fillText(t('sharpSampleTitle'), pad, ty);
+    ty += 28;
+    const sizes = [11, 13, 15, 18];
+    for (const sz of sizes) {
+      ctx.font = `400 ${sz}px system-ui, sans-serif`;
+      ctx.fillText(`${sz}px · 0123456789 ABCDEFG abcdefg — ${t('sharpSampleBody')}`, pad, ty, w - pad * 2);
+      ty += sz + 12;
+    }
+    // High-contrast colored text for chroma subsampling detection
+    const chroma = [
+      ['#0000cc', '#cc0000', 'RGB 4:4:4'],
+      ['#00aa00', '#aa00aa', 'CHROMA CHECK']
+    ];
+    chroma.forEach(([bg, fg, label], idx) => {
+      const bx = pad + idx * 140;
+      const by = Math.min(ty + 10, h - 160);
+      ctx.fillStyle = bg;
+      ctx.fillRect(bx, by, 128, 34);
+      ctx.fillStyle = fg;
+      ctx.font = '700 13px monospace';
+      ctx.fillText(label, bx + 10, by + 10);
+    });
+  } else {
+    drawAnimatedFrame(performance.now());
+  }
+}
+
+function drawAnimatedFrame(ts) {
+  const step = getCurrentStep();
+  if (!['ghost', 'frameskip', 'hzgraph', 'wash'].includes(step.type)) return;
+  const { w, h } = sizeCanvas();
+  const dt = lastMotionTs ? Math.min(64, ts - lastMotionTs) : 16.67;
+  lastMotionTs = ts;
+
+  if (step.type === 'ghost') {
+    const tracks = ['#121417', '#3f4448', '#7d8287'];
+    const th = h / 3;
+    const speed = GHOST_SPEEDS[ghostSpeedIdx];
+    motionX = (motionX + (speed * dt) / 1000) % (w + 160);
+
+    for (let i = 0; i < 3; i++) {
+      const y0 = i * th;
+      ctx.fillStyle = tracks[i];
+      ctx.fillRect(0, y0, w, th + 1);
+      // Subtle vertical reference ticks
+      ctx.fillStyle = 'rgba(255,255,255,0.06)';
+      for (let gx = 0; gx < w; gx += 64) ctx.fillRect(gx, y0, 1, th);
+
+      const x = motionX - 80;
+      const cy = y0 + th * 0.45;
+      // Moving crisp target block + reticle stripes
+      ctx.fillStyle = '#0d1012';
+      ctx.fillRect(x - 28, cy - 22, 56, 44);
+      ctx.fillStyle = '#f2f7f5';
+      ctx.fillRect(x - 24, cy - 18, 48, 36);
+      ctx.fillStyle = '#225447';
+      ctx.fillRect(x - 14, cy - 10, 10, 20);
+      ctx.fillStyle = '#d63d3d';
+      ctx.fillRect(x + 4, cy - 10, 10, 20);
+      ctx.fillStyle = '#000';
+      ctx.fillRect(x - 1, cy - 22, 2, 44);
+    }
+
+    // Small top readout
+    ctx.fillStyle = 'rgba(20,24,22,0.75)';
+    ctx.fillRect(14, 14, 210, 30);
+    ctx.fillStyle = '#f4f3ef';
+    ctx.font = '600 13px monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${speed} px/s · ${hzEstimate.toFixed(1)} Hz`, 24, 29);
+  } else if (step.type === 'frameskip') {
+    ctx.fillStyle = '#111315';
+    ctx.fillRect(0, 0, w, h);
+    const cols = 6;
+    const rows = 3;
+    const total = cols * rows;
+    frameSkipIdx = (frameSkipIdx + 1) % total;
+    const pad = 20;
+    const cw = Math.min(110, (w - pad * 2 - 12 * (cols - 1)) / cols);
+    const ch = Math.min(90, (h * 0.55 - 12 * (rows - 1)) / rows);
+    const startX = (w - (cw * cols + 12 * (cols - 1))) / 2;
+    const startY = Math.max(70, (h - (ch * rows + 12 * (rows - 1))) / 2 - 30);
+    for (let i = 0; i < total; i++) {
+      const r = Math.floor(i / cols);
+      const c = i % cols;
+      const x = startX + c * (cw + 12);
+      const y = startY + r * (ch + 12);
+      const active = i === frameSkipIdx;
+      ctx.fillStyle = active ? '#ffffff' : '#1e2326';
+      ctx.fillRect(x, y, cw, ch);
+      ctx.strokeStyle = active ? '#82d4b5' : '#3a4247';
+      ctx.lineWidth = active ? 2 : 1;
+      ctx.strokeRect(x, y, cw, ch);
+      ctx.fillStyle = active ? '#111' : '#8b9499';
+      ctx.font = '600 13px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(i + 1), x + cw / 2, y + ch / 2);
+    }
+    ctx.fillStyle = '#cfd6d2';
+    ctx.font = '500 13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(t('frameSkipNote'), w / 2, startY - 26, w - 32);
+  } else if (step.type === 'hzgraph') {
+    ctx.fillStyle = '#121815';
+    ctx.fillRect(0, 0, w, h);
+    const padX = Math.max(20, w * 0.06);
+    const padTop = Math.max(44, h * 0.14);
+
+    ctx.fillStyle = '#e7efeb';
+    ctx.font = `700 ${Math.round(Math.max(28, Math.min(54, w * 0.07)))}px monospace`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText(`${hzEstimate ? hzEstimate.toFixed(1) : '--.-'} Hz`, padX, padTop);
+
+    ctx.fillStyle = '#9bb0a6';
+    ctx.font = '500 15px monospace';
+    ctx.fillText(
+      `${t('hzLiveLabel')} · ${frameMsEstimate ? frameMsEstimate.toFixed(2) : '--'} ms · ${t('hzDropped')}: ${droppedSpikes}`,
+      padX,
+      padTop + Math.max(38, Math.min(64, w * 0.08))
+    );
+
+    const gx = padX;
+    const gy = padTop + Math.max(76, Math.min(110, w * 0.14));
+    const gw = w - padX * 2;
+    const gh = Math.max(120, Math.min(260, h * 0.42));
+
+    ctx.fillStyle = '#1a231f';
+    ctx.fillRect(gx, gy, gw, gh);
+    ctx.strokeStyle = '#33443c';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(gx, gy, gw, gh);
+
+    // Reference lines: 120Hz (8.3ms), 60Hz (16.7ms), 30Hz (33.3ms)
+    const maxMs = 40;
+    const refs = [
+      { ms: 8.33, label: '120Hz' },
+      { ms: 16.67, label: '60Hz' },
+      { ms: 33.33, label: '30Hz' }
+    ];
+    ctx.font = '500 11px monospace';
+    ctx.textBaseline = 'bottom';
+    for (const ref of refs) {
+      const ry = gy + gh - (ref.ms / maxMs) * gh;
+      ctx.strokeStyle = '#2d3f37';
+      ctx.beginPath();
+      ctx.moveTo(gx, ry);
+      ctx.lineTo(gx + gw, ry);
+      ctx.stroke();
+      ctx.fillStyle = '#739184';
+      ctx.fillText(ref.label, gx + 6, ry - 2);
+    }
+
+    if (hzHistory.length > 1) {
+      ctx.strokeStyle = '#7ee0ba';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      hzHistory.forEach((msVal, idx) => {
+        const px = gx + (idx / (HZ_HISTORY_MAX - 1)) * gw;
+        const clamped = Math.min(maxMs, Math.max(0, msVal));
+        const py = gy + gh - (clamped / maxMs) * gh;
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+    }
+  } else if (step.type === 'wash') {
+    if (!washActive) {
+      ctx.fillStyle = '#181d1b';
+      ctx.fillRect(0, 0, w, h);
+      return;
+    }
+    // Gentle, low-contrast moving pastel/gray bars (slow <0.25Hz, never harsh flashing)
+    washOffset = (washOffset + dt * 0.09) % (w + 1);
+    const palette = ['#485258', '#60545a', '#4e5c54', '#58584e', '#4f5564'];
+    const bw = Math.max(64, w / 4);
+    for (let x = -bw; x < w + bw; x += bw) {
+      const idx = Math.abs(Math.floor((x + washOffset) / bw)) % palette.length;
+      ctx.fillStyle = palette[idx];
+      ctx.fillRect(x - (washOffset % bw), 0, bw + 2, h);
+    }
+  }
+}
+
+// ---------- Stage Event Wiring ----------
+el('startAll').onclick = () => openStage('deadpixel', true);
+for (const m of MODES) {
+  el(MODE_CARD_IDS[m]).onclick = () => openStage(m, false);
+}
+
+el('stageExit').onclick = closeStage;
+el('stagePrev').onclick = () => stepForward(-1);
+el('stageNext').onclick = () => stepForward(1);
+el('stageHide').onclick = () => { hudHidden = true; renderStageChrome(); };
+unhideBtn.onclick = () => { hudHidden = false; renderStageChrome(); };
+
+el('stageOpt').onclick = () => {
+  const step = getCurrentStep();
+  if (step.type === 'solid') gridVisible = !gridVisible;
+  else if (step.type === 'steps') grayStepLevels = grayStepLevels === 16 ? 32 : grayStepLevels === 32 ? 64 : 16;
+  else if (step.type === 'ghost') ghostSpeedIdx = (ghostSpeedIdx + 1) % GHOST_SPEEDS.length;
+  else if (step.type === 'wash') washActive = false;
+  renderStageChrome();
+  renderActiveStep(true);
+};
+
+el('stageStatus').onclick = () => cycleModeStatus(activeMode);
+
+el('stageFs').onclick = () => {
+  if (document.fullscreenElement) {
+    document.exitFullscreen?.().catch(() => {});
+  } else {
+    document.documentElement.requestFullscreen?.().catch(() => {});
+  }
+};
+document.addEventListener('fullscreenchange', () => {
+  if (stageOpen) renderStageChrome();
+});
+
+function pinCurrentSpot(xPct, yPct) {
+  const step = getCurrentStep();
+  const pin = {
+    id: 'p-' + Math.random().toString(36).slice(2, 9),
+    mode: activeMode,
+    stepKey: step.key,
+    x: Math.max(0, Math.min(100, Math.round(xPct * 10) / 10)),
+    y: Math.max(0, Math.min(100, Math.round(yPct * 10) / 10)),
+    ts: new Date().toISOString()
+  };
+  reportData.pins.unshift(pin);
+  if (reportData.pins.length > 100) reportData.pins.pop();
+  saveReport();
+  renderReport();
+  renderStagePins();
+  showToast(`${t('pinAdded')} (${pin.x}%, ${pin.y}%)`);
+}
+
+el('stageMark').onclick = () => pinCurrentSpot(lastPointerPct.x, lastPointerPct.y);
+el('washStartBtn').onclick = () => {
+  washActive = true;
+  washGate.hidden = true;
+  renderStageChrome();
+  renderActiveStep(true);
+};
+el('washSkipBtn').onclick = () => stepForward(1);
+
+// Tap / click & swipe on stage background
+let touchStartX = null;
+stage.addEventListener('pointerdown', e => {
+  if (e.target.closest('.stage-hud, .wash-gate, .stage-unhide')) return;
+  touchStartX = e.clientX;
+  lastPointerPct = {
+    x: (e.clientX / Math.max(1, window.innerWidth)) * 100,
+    y: (e.clientY / Math.max(1, window.innerHeight)) * 100
+  };
+});
+
+stage.addEventListener('pointerup', e => {
+  if (touchStartX === null) return;
+  const dx = e.clientX - touchStartX;
+  touchStartX = null;
+  if (e.target.closest('.stage-hud, .wash-gate, .stage-unhide')) return;
+  if (Math.abs(dx) > 48) {
+    stepForward(dx < 0 ? 1 : -1);
+    return;
+  }
+  if (hudHidden) {
+    hudHidden = false;
+    renderStageChrome();
+  } else if (getCurrentStep().type !== 'wash' || washActive) {
+    stepForward(1);
+  }
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e => {
+  if (dialog.open) {
+    if (e.key === 'Escape') dialog.close();
+    return;
+  }
+  if (!stageOpen) {
+    if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      dialog.showModal();
+    }
+    return;
+  }
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    closeStage();
+  } else if (e.key === 'ArrowRight' || e.key === ' ') {
+    e.preventDefault();
+    stepForward(1);
+  } else if (e.key === 'ArrowLeft') {
+    e.preventDefault();
+    stepForward(-1);
+  } else if (e.key.toLowerCase() === 'h') {
+    hudHidden = !hudHidden;
+    renderStageChrome();
+  } else if (e.key.toLowerCase() === 'm') {
+    pinCurrentSpot(lastPointerPct.x, lastPointerPct.y);
+  } else if (e.key.toLowerCase() === 'f') {
+    el('stageFs').click();
+  }
+});
+
+window.addEventListener('resize', () => {
+  updateSpecsUI();
+  if (stageOpen) renderActiveStep(false);
+});
+
+// ---------- Boot ----------
+applyTranslations();
+startRafLoop();
+</script>
+<script>
+(function enableDownload() {
+  if (!/^https?:$/.test(location.protocol)) return;
+  const link = document.createElement('a');
+  link.href = location.pathname;
+  link.download = 'dead-pixel-' + RELEASE + '.html';
+  link.dataset.text = 'download';
+  link.textContent = messages[document.documentElement.lang].download;
+  document.querySelector('dialog footer')?.prepend(link);
+  document.addEventListener('keydown',event=>{
+    if (event.defaultPrevented || !event.cancelable || event.altKey || event.shiftKey ||
+        event.ctrlKey===event.metaKey || event.key.toLowerCase()!=='s') return;
+    event.preventDefault();
+    if (!event.repeat) link.click();
+  });
+})();
+</script>
+</body>
+</html>
